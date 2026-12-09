@@ -5,18 +5,22 @@
 #include "DashboardPage.h"
 #include "AdminPage.h"
 #include "MarketSimulator.h"
-#include <QStackedWidget>
-#include <QToolBar>
-#include <QPushButton>
-#include <QMessageBox>
-#include <QWidget>
+#include <QAction>
+#include <QActionGroup>
+#include <QDesktopServices>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
+#include <QMessageBox>
 #include <QPixmap>
 #include <QResizeEvent>
 #include <QShowEvent>
 #include <QSizePolicy>
-#include <QIcon>
+#include <QStackedWidget>
+#include <QUrl>
+#include <QWidget>
 #include <QtGlobal>
 
 namespace {
@@ -77,42 +81,7 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     m_market = new MarketSimulator(m_db, this);
     m_market->start(2000);
 
-    auto* bar = addToolBar("Theme");
-    bar->setObjectName("themeToolBar");
-    bar->setMovable(false);
-    bar->setFloatable(false);
-    bar->setContextMenuPolicy(Qt::PreventContextMenu);
-
-    auto* spacer = new QWidget(bar);
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    bar->addWidget(spacer);
-
-    auto* aboutBtn = new QPushButton("About", bar);
-    aboutBtn->setObjectName("aboutButton");
-    bar->addWidget(aboutBtn);
-
-    m_themeBtn = new QPushButton(bar);
-    m_themeBtn->setObjectName("themeToggleButton");
-    m_themeBtn->setCheckable(true);
-    bar->addWidget(m_themeBtn);
-
-    connect(aboutBtn, &QPushButton::clicked, this, [this] {
-        QMessageBox::about(
-            this,
-            "About DSEv2",
-            "DSEv2 (Dhaka Stock Exchange) v2.0\n"
-            "License: GNU General Public License v3.0 (GPLv3)\n\n"
-            "Components:\n"
-            "- Qt 6 Charts (GPLv3)\n"
-            "- GNU Scientific Library / GSL (GPLv3)\n"
-            "- Qt 6 Widgets (LGPLv3)\n"
-            "- SQLite3 (Public Domain)");
-    });
-    connect(m_themeBtn, &QPushButton::clicked, this, [](bool dark) {
-        Theme::instance().setMode(dark ? Theme::Mode::Dark : Theme::Mode::Light);
-    });
-    connect(&Theme::instance(), &Theme::changed, this, &MainWindow::updateThemeButton);
-    updateThemeButton(Theme::instance().mode());
+    setupMenuBar();
 
     m_stack = new QStackedWidget(this);
     m_stack->setObjectName("mainStack");
@@ -157,6 +126,95 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     showLanding();
 }
 
+void MainWindow::setupMenuBar()
+{
+    auto* viewMenu = menuBar()->addMenu("&View");
+    viewMenu->setObjectName("viewMenu");
+
+    auto* themeMenu = viewMenu->addMenu("&Theme");
+    themeMenu->setObjectName("themeMenu");
+
+    auto* themeGroup = new QActionGroup(themeMenu);
+    themeGroup->setExclusive(true);
+
+    m_lightAct = themeMenu->addAction("&Light");
+    m_lightAct->setObjectName("themeLightAction");
+    m_lightAct->setCheckable(true);
+    themeGroup->addAction(m_lightAct);
+
+    m_darkAct = themeMenu->addAction("&Dark");
+    m_darkAct->setObjectName("themeDarkAction");
+    m_darkAct->setCheckable(true);
+    themeGroup->addAction(m_darkAct);
+
+    m_autoAct = themeMenu->addAction("&Automatic");
+    m_autoAct->setObjectName("themeAutoAction");
+    m_autoAct->setCheckable(true);
+    themeGroup->addAction(m_autoAct);
+
+    connect(m_lightAct, &QAction::triggered, this, [] {
+        Theme::instance().setPreference(Theme::Preference::Light);
+    });
+    connect(m_darkAct, &QAction::triggered, this, [] {
+        Theme::instance().setPreference(Theme::Preference::Dark);
+    });
+    connect(m_autoAct, &QAction::triggered, this, [] {
+        Theme::instance().setPreference(Theme::Preference::Automatic);
+    });
+    connect(&Theme::instance(), &Theme::preferenceChanged, this, &MainWindow::syncThemeMenu);
+    syncThemeMenu(Theme::instance().preference());
+
+    auto* helpMenu = menuBar()->addMenu("&Help");
+    helpMenu->setObjectName("helpMenu");
+
+    auto* aboutAct = helpMenu->addAction("&About DSEv2");
+    aboutAct->setObjectName("aboutAction");
+    connect(aboutAct, &QAction::triggered, this, [this] {
+        QMessageBox::about(
+            this,
+            "About DSEv2",
+            "DSEv2 (Dhaka Stock Exchange) v2.0\n"
+            "License: GNU General Public License v3.0 (GPLv3)\n\n"
+            "Components:\n"
+            "- Qt 6 Charts (GPLv3)\n"
+            "- GNU Scientific Library / GSL (GPLv3)\n"
+            "- Qt 6 Widgets (LGPLv3)\n"
+            "- SQLite3 (Public Domain)");
+    });
+
+    auto* bugAct = helpMenu->addAction("&Report a Bug...");
+    bugAct->setObjectName("reportBugAction");
+    connect(bugAct, &QAction::triggered, this, [] {
+        QDesktopServices::openUrl(QUrl("https://github.com/thisisarnabdas/DSEv2/issues/new"));
+    });
+
+    auto* repoAct = helpMenu->addAction("View &Repository");
+    repoAct->setObjectName("viewRepoAction");
+    connect(repoAct, &QAction::triggered, this, [] {
+        QDesktopServices::openUrl(QUrl("https://github.com/thisisarnabdas/DSEv2"));
+    });
+
+    helpMenu->addSeparator();
+
+    auto* licAct = helpMenu->addAction("&License (GPLv3)");
+    licAct->setObjectName("licenseAction");
+    connect(licAct, &QAction::triggered, this, [this] {
+        QMessageBox::information(
+            this,
+            "License — GNU GPLv3",
+            "DSEv2 is free software licensed under the GNU General Public License v3.0 (GPLv3).\n\n"
+            "You can read the full license in the LICENSE file distributed with the source code or at:\n"
+            "https://github.com/thisisarnabdas/DSEv2/blob/main/LICENSE");
+    });
+}
+
+void MainWindow::syncThemeMenu(Theme::Preference pref)
+{
+    m_lightAct->setChecked(pref == Theme::Preference::Light);
+    m_darkAct->setChecked(pref == Theme::Preference::Dark);
+    m_autoAct->setChecked(pref == Theme::Preference::Automatic);
+}
+
 void MainWindow::showLanding()
 {
     m_login->clear();
@@ -164,18 +222,21 @@ void MainWindow::showLanding()
     m_stack->setCurrentWidget(m_authShell);
     m_authStack->setCurrentWidget(m_landing);
 }
+
 void MainWindow::showLogin()
 {
     m_stack->setCurrentWidget(m_authShell);
     m_authStack->setCurrentWidget(m_login);
     m_login->focusFirst();
 }
+
 void MainWindow::showSignup()
 {
     m_stack->setCurrentWidget(m_authShell);
     m_authStack->setCurrentWidget(m_signup);
     m_signup->focusFirst();
 }
+
 void MainWindow::showDashboard(int userId)
 {
     m_dashboard->setUser(userId);
@@ -186,12 +247,4 @@ void MainWindow::showAdmin()
 {
     m_admin->refresh();
     m_stack->setCurrentWidget(m_admin);
-}
-
-void MainWindow::updateThemeButton(Theme::Mode mode)
-{
-    const bool dark = (mode == Theme::Mode::Dark);
-    m_themeBtn->setChecked(dark);
-    m_themeBtn->setText(dark ? "Dark Mode" : "Light Mode");
-    m_themeBtn->setToolTip(dark ? "Switch to Light Mode" : "Switch to Dark Mode");
 }

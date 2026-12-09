@@ -53,7 +53,7 @@ int main(int argc, char* argv[])
     QApplication app(argc, argv);
     QTextStream(stdout) << kStartBanner << Qt::endl;
 
-    Theme::instance().setMode(Theme::Mode::Dark);
+    Theme::instance().setPreference(Theme::Preference::Automatic);
 
     // Put the DB next to the executable if one already exists there (legacy
     // behaviour); otherwise use the per-user writable location so the app also

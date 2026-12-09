@@ -13,7 +13,7 @@ A native **C++17 / Qt 6 Widgets** desktop trading simulator (**DSEv2**) for the 
 
 ## ✨ Features
 
-- **100% Native Qt Widgets UI** — Pure `QWidget` / `Fusion` palette rendering (no QML, no HTML, no QSS stylesheets) with a global **Dark / Light Mode** toggle in the top toolbar.
+- **100% Native Qt Widgets UI** — Pure `QWidget` / `Fusion` palette rendering (no QML, no HTML, no QSS stylesheets) with a native menu bar (**View → Theme: Light / Dark / Automatic** following the OS theme, and **Help → About / Report a Bug / View Repository / License**).
 - **Live Random Market Simulation & Charts (`Qt6::Charts` + `GNU GSL`)**:
   - Real-time **OHLC Candlestick Chart** (`QCandlestickSeries`) with a **5-period SMA** (`QLineSeries`) overlay and horizontal rubber-band zoom (double-click or right-click to reset).
   - **Portfolio Allocation Donut Chart** (`QPieSeries`) showing live holdings breakdown.
@@ -63,8 +63,8 @@ DSEv2/
 │   ├── PriceChartWidget.h/.cpp    # Qt6 Charts OHLC candlestick + SMA-5 widget
 │   ├── PortfolioChartWidget.h/.cpp# Qt6 Charts portfolio allocation donut widget
 │   ├── MarketBarChartWidget.h/.cpp# Qt6 Charts volume bar chart widget
-│   ├── Theme.h/.cpp         # Dark/Light QPalette manager (Fusion style)
-│   ├── MainWindow.h/.cpp    # Top toolbar (About, Dark/Light switch) & page stack
+│   ├── Theme.h/.cpp         # Light/Dark/Automatic QPalette manager (Fusion style)
+│   ├── MainWindow.h/.cpp    # Native menu bar (View/Help) & persistent splash/page stack
 │   ├── LandingPage.h/.cpp   # Hero image & entry navigation
 │   ├── LoginPage.h/.cpp     # User & admin authentication
 │   ├── SignupPage.h/.cpp    # User registration with NID/phone/card validation

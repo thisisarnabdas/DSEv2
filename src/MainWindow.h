@@ -2,7 +2,7 @@
 #include <QMainWindow>
 #include "Theme.h"
 
-class QPushButton;
+class QAction;
 class QStackedWidget;
 class QWidget;
 class Database;
@@ -26,7 +26,8 @@ private slots:
     void showAdmin();
 
 private:
-    void updateThemeButton(Theme::Mode mode);
+    void setupMenuBar();
+    void syncThemeMenu(Theme::Preference pref);
 
     Database*        m_db;
     MarketSimulator* m_market;
@@ -38,5 +39,7 @@ private:
     SignupPage*      m_signup;
     DashboardPage*   m_dashboard;
     AdminPage*       m_admin;
-    QPushButton*     m_themeBtn;
+    QAction*         m_lightAct;
+    QAction*         m_darkAct;
+    QAction*         m_autoAct;
 };

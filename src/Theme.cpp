@@ -1,16 +1,58 @@
 #include "Theme.h"
 #include <QApplication>
+#include <QGuiApplication>
 #include <QPalette>
 #include <QStyleFactory>
+#include <QStyleHints>
 
 Theme& Theme::instance() { static Theme t; return t; }
 
+Theme::Mode Theme::systemMode()
+{
+    if (auto* hints = QGuiApplication::styleHints()) {
+        if (hints->colorScheme() == Qt::ColorScheme::Light) return Mode::Light;
+    }
+    return Mode::Dark;
+}
+
+void Theme::ensureSystemHook()
+{
+    if (m_systemHooked) return;
+    m_systemHooked = true;
+    if (auto* hints = QGuiApplication::styleHints()) {
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
+            if (m_pref == Preference::Automatic) {
+                setPreference(Preference::Automatic);
+            }
+        });
+    }
+}
+
 void Theme::setMode(Mode m)
 {
-    if (m == m_mode && qApp->property("themeApplied").toBool()) return;
-    m_mode = m;
-    apply();
-    emit changed(m_mode);
+    setPreference(m == Mode::Dark ? Preference::Dark : Preference::Light);
+}
+
+void Theme::setPreference(Preference pref)
+{
+    ensureSystemHook();
+
+    const bool prefChanged = (pref != m_pref) || !qApp->property("themeApplied").toBool();
+    m_pref = pref;
+
+    const Mode target = (pref == Preference::Automatic)
+        ? systemMode()
+        : (pref == Preference::Dark ? Mode::Dark : Mode::Light);
+
+    const bool modeChanged = (target != m_mode) || !qApp->property("themeApplied").toBool();
+    if (modeChanged) {
+        m_mode = target;
+        apply();
+        emit changed(m_mode);
+    }
+    if (prefChanged) {
+        emit preferenceChanged(m_pref);
+    }
 }
 
 void Theme::toggle() { setMode(m_mode == Mode::Dark ? Mode::Light : Mode::Dark); }
@@ -18,8 +60,8 @@ void Theme::toggle() { setMode(m_mode == Mode::Dark ? Mode::Light : Mode::Dark);
 void Theme::apply()
 {
     // "Fusion" renders identically on X11, Wayland, Windows and macOS, and honours
-    // QPalette fully. Set once on initial apply so toggling from a button click
-    // does not replace the active QStyle mid-signal.
+    // QPalette fully. Set once on initial apply so toggling does not replace the
+    // active QStyle mid-signal.
     if (!qApp->property("themeApplied").toBool()) {
         qApp->setStyle(QStyleFactory::create("Fusion"));
     }

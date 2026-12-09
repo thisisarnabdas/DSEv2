@@ -10,11 +10,14 @@
 #include "AddFundsDialog.h"
 #include "CompanyDialog.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
+#include <QMenu>
+#include <QMenuBar>
 #include <QPixmap>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -290,15 +293,23 @@ void testMarketAndGuiWalk()
         CHECK(btn->styleSheet().isEmpty());
     }
 
-    auto* themeBtn = w.findChild<QPushButton*>("themeToggleButton");
-    CHECK(themeBtn != nullptr);
-    if (themeBtn) {
-        CHECK(themeBtn->isCheckable());
-        CHECK(themeBtn->styleSheet().isEmpty());
-        CHECK(themeBtn->icon().isNull());
-        CHECK(themeBtn->isChecked());
-        CHECK(themeBtn->text() == "Dark Mode");
-    }
+    CHECK(w.findChild<QPushButton*>("themeToggleButton") == nullptr);
+
+    auto* menuBar   = w.menuBar();
+    auto* viewMenu  = w.findChild<QMenu*>("viewMenu");
+    auto* themeMenu = w.findChild<QMenu*>("themeMenu");
+    auto* helpMenu  = w.findChild<QMenu*>("helpMenu");
+    auto* lightAct  = w.findChild<QAction*>("themeLightAction");
+    auto* darkAct   = w.findChild<QAction*>("themeDarkAction");
+    auto* autoAct   = w.findChild<QAction*>("themeAutoAction");
+    auto* aboutAct  = w.findChild<QAction*>("aboutAction");
+    auto* bugAct    = w.findChild<QAction*>("reportBugAction");
+    auto* repoAct   = w.findChild<QAction*>("viewRepoAction");
+    auto* licAct    = w.findChild<QAction*>("licenseAction");
+    CHECK(menuBar != nullptr && menuBar->isVisible());
+    CHECK(viewMenu != nullptr && themeMenu != nullptr && helpMenu != nullptr);
+    CHECK(lightAct != nullptr && darkAct != nullptr && autoAct != nullptr);
+    CHECK(aboutAct != nullptr && bugAct != nullptr && repoAct != nullptr && licAct != nullptr);
 
     auto* mainStack = w.findChild<QStackedWidget*>("mainStack");
     auto* authStack = w.findChild<QStackedWidget*>("authStack");
@@ -306,22 +317,22 @@ void testMarketAndGuiWalk()
     CHECK(mainStack != nullptr);
     CHECK(authStack != nullptr);
     CHECK(hero != nullptr);
-    if (mainStack && authStack && hero && themeBtn) {
+    if (mainStack && authStack && hero && menuBar) {
         CHECK(mainStack->count() == 3);
         CHECK(authStack->count() == 3);
-        // Verify splash hero stays visible with pixmap across Landing, Login, and Sign-Up
+        // Verify splash hero and menu bar stay visible across Landing, Login, and Sign-Up
         for (int i = 0; i < authStack->count(); ++i) {
             authStack->setCurrentIndex(i);
             QApplication::processEvents();
             CHECK(hero->isVisible());
             CHECK(!hero->pixmap().isNull());
-            CHECK(themeBtn->isVisible());
+            CHECK(menuBar->isVisible());
         }
-        // Verify theme toggle stays visible on Dashboard and Admin
+        // Verify menu bar stays visible on Dashboard and Admin
         for (int i = 1; i < mainStack->count(); ++i) {
             mainStack->setCurrentIndex(i);
             QApplication::processEvents();
-            CHECK(themeBtn->isVisible());
+            CHECK(menuBar->isVisible());
         }
         mainStack->setCurrentIndex(0);
         authStack->setCurrentIndex(0);
@@ -334,7 +345,7 @@ void testMarketAndGuiWalk()
     QApplication::processEvents();
     CHECK(w.width() >= 500 && w.height() >= 400);
 
-    // Verify all three QtCharts widgets render cleanly in Dark and Light modes
+    // Verify all three QtCharts widgets render cleanly across Light, Dark, and Automatic modes
     PriceChartWidget chart;
     chart.resize(400, 200);
     if (sim) {
@@ -351,24 +362,31 @@ void testMarketAndGuiWalk()
     CHECK(!portChart.grab().isNull());
     CHECK(!barChart.grab().isNull());
 
-    if (themeBtn) {
-        themeBtn->click();
+    if (lightAct && darkAct && autoAct) {
+        lightAct->trigger();
         QApplication::processEvents();
+        CHECK(Theme::instance().preference() == Theme::Preference::Light);
         CHECK(Theme::instance().mode() == Theme::Mode::Light);
         CHECK(qApp->styleSheet().isEmpty());
-        CHECK(!themeBtn->isChecked());
-        CHECK(themeBtn->text() == "Light Mode");
+        CHECK(lightAct->isChecked() && !darkAct->isChecked() && !autoAct->isChecked());
 
         CHECK(!chart.grab().isNull());
         CHECK(!portChart.grab().isNull());
         CHECK(!barChart.grab().isNull());
 
-        themeBtn->click();
+        darkAct->trigger();
         QApplication::processEvents();
+        CHECK(Theme::instance().preference() == Theme::Preference::Dark);
         CHECK(Theme::instance().mode() == Theme::Mode::Dark);
         CHECK(qApp->styleSheet().isEmpty());
-        CHECK(themeBtn->isChecked());
-        CHECK(themeBtn->text() == "Dark Mode");
+        CHECK(!lightAct->isChecked() && darkAct->isChecked() && !autoAct->isChecked());
+
+        autoAct->trigger();
+        QApplication::processEvents();
+        CHECK(Theme::instance().preference() == Theme::Preference::Automatic);
+        CHECK(Theme::instance().mode() == Theme::systemMode());
+        CHECK(qApp->styleSheet().isEmpty());
+        CHECK(!lightAct->isChecked() && !darkAct->isChecked() && autoAct->isChecked());
     }
 
     AddFundsDialog afDlg(&w);
