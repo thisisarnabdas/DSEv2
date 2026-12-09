@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QLabel>
 #include <QPixmap>
 #include <QPushButton>
 #include <QStackedWidget>
@@ -299,16 +300,31 @@ void testMarketAndGuiWalk()
         CHECK(themeBtn->text() == "Dark Mode");
     }
 
-    auto* stack = w.findChild<QStackedWidget*>();
-    CHECK(stack != nullptr);
-    if (stack && themeBtn) {
-        CHECK(stack->count() == 5);
-        for (int i = 0; i < stack->count(); ++i) {
-            stack->setCurrentIndex(i);
+    auto* mainStack = w.findChild<QStackedWidget*>("mainStack");
+    auto* authStack = w.findChild<QStackedWidget*>("authStack");
+    auto* hero      = w.findChild<QLabel*>("splashHero");
+    CHECK(mainStack != nullptr);
+    CHECK(authStack != nullptr);
+    CHECK(hero != nullptr);
+    if (mainStack && authStack && hero && themeBtn) {
+        CHECK(mainStack->count() == 3);
+        CHECK(authStack->count() == 3);
+        // Verify splash hero stays visible with pixmap across Landing, Login, and Sign-Up
+        for (int i = 0; i < authStack->count(); ++i) {
+            authStack->setCurrentIndex(i);
+            QApplication::processEvents();
+            CHECK(hero->isVisible());
+            CHECK(!hero->pixmap().isNull());
+            CHECK(themeBtn->isVisible());
+        }
+        // Verify theme toggle stays visible on Dashboard and Admin
+        for (int i = 1; i < mainStack->count(); ++i) {
+            mainStack->setCurrentIndex(i);
             QApplication::processEvents();
             CHECK(themeBtn->isVisible());
         }
-        stack->setCurrentIndex(0);
+        mainStack->setCurrentIndex(0);
+        authStack->setCurrentIndex(0);
         QApplication::processEvents();
     }
 

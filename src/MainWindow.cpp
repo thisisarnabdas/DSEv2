@@ -10,8 +10,61 @@
 #include <QPushButton>
 #include <QMessageBox>
 #include <QWidget>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPixmap>
+#include <QResizeEvent>
+#include <QShowEvent>
 #include <QSizePolicy>
 #include <QIcon>
+#include <QtGlobal>
+
+namespace {
+
+// Persistent splash image shown alongside Landing, Login, and Sign-Up pages.
+class HeroLabel final : public QLabel {
+public:
+    explicit HeroLabel(QWidget* parent = nullptr)
+        : QLabel(parent), m_src(":/images/login.jpg")
+    {
+        setObjectName("splashHero");
+        setAlignment(Qt::AlignCenter);
+        setMinimumWidth(200);
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* e) override
+    {
+        QLabel::resizeEvent(e);
+        updateScaled();
+    }
+
+    void showEvent(QShowEvent* e) override
+    {
+        QLabel::showEvent(e);
+        updateScaled();
+    }
+
+private:
+    void updateScaled()
+    {
+        if (m_src.isNull() || size().isEmpty()) return;
+        const qreal dpr = devicePixelRatioF();
+        const QSize targetPx(qMax(1, qRound(width() * dpr)),
+                             qMax(1, qRound(height() * dpr)));
+        QPixmap scaled = m_src.scaled(targetPx, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+        const int x = qMax(0, (scaled.width()  - targetPx.width())  / 2);
+        const int y = qMax(0, (scaled.height() - targetPx.height()) / 2);
+        QPixmap cropped = scaled.copy(x, y, targetPx.width(), targetPx.height());
+        cropped.setDevicePixelRatio(dpr);
+        setPixmap(cropped);
+    }
+
+    QPixmap m_src;
+};
+
+} // namespace
 
 MainWindow::MainWindow(Database* db, QWidget* parent)
     : QMainWindow(parent), m_db(db)
@@ -62,17 +115,30 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     updateThemeButton(Theme::instance().mode());
 
     m_stack = new QStackedWidget(this);
+    m_stack->setObjectName("mainStack");
     setCentralWidget(m_stack);
 
-    m_landing   = new LandingPage(this);
-    m_login     = new LoginPage(m_db, this);
-    m_signup    = new SignupPage(m_db, this);
+    m_authShell = new QWidget(this);
+    auto* authLay = new QHBoxLayout(m_authShell);
+    authLay->setContentsMargins(0, 0, 0, 0);
+    authLay->setSpacing(0);
+    authLay->addWidget(new HeroLabel(m_authShell), 1);
+
+    m_authStack = new QStackedWidget(m_authShell);
+    m_authStack->setObjectName("authStack");
+    authLay->addWidget(m_authStack, 1);
+
+    m_landing   = new LandingPage(m_authStack);
+    m_login     = new LoginPage(m_db, m_authStack);
+    m_signup    = new SignupPage(m_db, m_authStack);
     m_dashboard = new DashboardPage(m_db, m_market, this);
     m_admin     = new AdminPage(m_db, m_market, this);
 
-    m_stack->addWidget(m_landing);
-    m_stack->addWidget(m_login);
-    m_stack->addWidget(m_signup);
+    m_authStack->addWidget(m_landing);
+    m_authStack->addWidget(m_login);
+    m_authStack->addWidget(m_signup);
+
+    m_stack->addWidget(m_authShell);
     m_stack->addWidget(m_dashboard);
     m_stack->addWidget(m_admin);
 
@@ -91,9 +157,25 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     showLanding();
 }
 
-void MainWindow::showLanding()  { m_login->clear(); m_signup->clear(); m_stack->setCurrentWidget(m_landing); }
-void MainWindow::showLogin()    { m_stack->setCurrentWidget(m_login);  m_login->focusFirst(); }
-void MainWindow::showSignup()   { m_stack->setCurrentWidget(m_signup); m_signup->focusFirst(); }
+void MainWindow::showLanding()
+{
+    m_login->clear();
+    m_signup->clear();
+    m_stack->setCurrentWidget(m_authShell);
+    m_authStack->setCurrentWidget(m_landing);
+}
+void MainWindow::showLogin()
+{
+    m_stack->setCurrentWidget(m_authShell);
+    m_authStack->setCurrentWidget(m_login);
+    m_login->focusFirst();
+}
+void MainWindow::showSignup()
+{
+    m_stack->setCurrentWidget(m_authShell);
+    m_authStack->setCurrentWidget(m_signup);
+    m_signup->focusFirst();
+}
 void MainWindow::showDashboard(int userId)
 {
     m_dashboard->setUser(userId);

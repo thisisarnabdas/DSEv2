@@ -4,6 +4,7 @@
 
 class QPushButton;
 class QStackedWidget;
+class QWidget;
 class Database;
 class MarketSimulator;
 class LandingPage;
@@ -30,6 +31,8 @@ private:
     Database*        m_db;
     MarketSimulator* m_market;
     QStackedWidget*  m_stack;
+    QWidget*         m_authShell;
+    QStackedWidget*  m_authStack;
     LandingPage*     m_landing;
     LoginPage*       m_login;
     SignupPage*      m_signup;

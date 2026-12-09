@@ -3,7 +3,6 @@
 #include "Database.h"
 #include "Money.h"
 #include <QVBoxLayout>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
@@ -15,9 +14,8 @@
 
 SignupPage::SignupPage(Database* db, QWidget* parent) : QWidget(parent), m_db(db)
 {
-    auto* root = new QHBoxLayout(this);
+    auto* root = new QVBoxLayout(this);
     root->setContentsMargins(10, 10, 10, 10);
-    root->addStretch(1);
 
     auto* card = new QFrame(this);
     card->setFrameShape(QFrame::StyledPanel);
@@ -66,7 +64,7 @@ SignupPage::SignupPage(Database* db, QWidget* parent) : QWidget(parent), m_db(db
     col->addWidget(back);
     col->addStretch(1);
 
-    root->addWidget(card, 1);
+    root->addWidget(card);
 
     connect(m_card,    &QLineEdit::textChanged,   this, &SignupPage::updateCardHint);
     connect(signBtn,   &QPushButton::clicked,     this, &SignupPage::submit);
