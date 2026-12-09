@@ -1,0 +1,512 @@
+#include "Money.h"
+#include "CardValidator.h"
+#include "Database.h"
+#include "MarketSimulator.h"
+#include "PriceChartWidget.h"
+#include "PortfolioChartWidget.h"
+#include "MarketBarChartWidget.h"
+#include "Theme.h"
+#include "MainWindow.h"
+#include "AddFundsDialog.h"
+#include "CompanyDialog.h"
+
+#include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QPixmap>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QTableWidget>
+#include <QTemporaryDir>
+#include <atomic>
+#include <iostream>
+#include <thread>
+#include <vector>
+
+namespace {
+
+int g_failures = 0;
+
+void check(bool cond, const char* expr, int line)
+{
+    if (!cond) {
+        std::cerr << "FAIL line " << line << ": " << expr << '\n';
+        ++g_failures;
+    }
+}
+
+#define CHECK(cond) check(static_cast<bool>(cond), #cond, __LINE__)
+
+void testResources()
+{
+    const char* paths[] = {
+        ":/images/login.jpg",
+        ":/images/logo.png",
+        ":/images/loginImg.png",
+        ":/images/signup.png",
+        ":/images/dark.png",
+        ":/images/light.png",
+        ":/images/bagw.png",
+        ":/images/bagb.png",
+        ":/images/eye.png",
+        ":/images/logout.png",
+        ":/images/WALTON.png",
+        ":/images/GP.png",
+        ":/images/ACI.png",
+        ":/images/DBBL.png",
+        ":/images/LANKABANGLA.png",
+    };
+    for (const char* p : paths) {
+        QPixmap pm(p);
+        if (pm.isNull()) {
+            std::cerr << "FAIL missing/invalid resource pixmap: " << p << '\n';
+            ++g_failures;
+        }
+    }
+}
+
+void testMoney()
+{
+    CHECK(Money::parseTaka("1500") == 150000);
+    CHECK(Money::parseTaka("1500.50") == 150050);
+    CHECK(Money::parseTaka(" .5 ") == 50);
+    CHECK(Money::parseTaka("-25.05") == -2505);
+    CHECK(Money::parseTaka("12.349") == 1234);
+
+    CHECK(!Money::parseTaka("").has_value());
+    CHECK(!Money::parseTaka("-").has_value());
+    CHECK(!Money::parseTaka(".").has_value());
+    CHECK(!Money::parseTaka("-.").has_value());
+    CHECK(!Money::parseTaka("12.34.5").has_value());
+    CHECK(!Money::parseTaka("12.34abc").has_value());
+    CHECK(!Money::parseTaka("abc").has_value());
+
+    CHECK(Money::toTakaString(95000) == "950.00");
+    CHECK(Money::toTakaString(-2505) == "-25.05");
+    CHECK(Money::toCompact(95000) == "950.00");
+    CHECK(Money::toCompact(955000) == "9.55 K");
+    CHECK(Money::toCompact(150000000) == "1.50 M");
+}
+
+void testCardValidator()
+{
+    CHECK(CardValidator::isValidLuhn("4532015112830366"));
+    CHECK(CardValidator::isValidLuhn("4532 0151 1283 0366"));
+    CHECK(CardValidator::isValidLuhn("5500-0000-0000-0004"));
+    CHECK(CardValidator::isValidLuhn("378282246310005"));
+
+    CHECK(!CardValidator::isValidLuhn("4532015112830367"));
+    CHECK(!CardValidator::isValidLuhn("0000000000000000"));
+    CHECK(!CardValidator::isValidLuhn("411111111111")); // 12 digits
+    CHECK(!CardValidator::isValidLuhn("453201511283036a"));
+    CHECK(!CardValidator::isValidLuhn(""));
+
+    CHECK(CardValidator::cardBrand("4532015112830366") == "Visa");
+    CHECK(CardValidator::cardBrand("5500000000000004") == "Mastercard");
+    CHECK(CardValidator::cardBrand("378282246310005") == "Amex");
+    CHECK(CardValidator::maskCard("4532 0151 1283 0366") == "Visa **** 0366");
+}
+
+void testFreshDatabaseAndAdminFlow()
+{
+    CHECK(Database::isAdminCredentials("admin", "admin123"));
+    CHECK(!Database::isAdminCredentials("admin", "wrong"));
+    CHECK(!Database::isAdminCredentials("user", "admin123"));
+
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString dbPath = tmp.filePath("fresh.db");
+
+    Database db;
+    QString err;
+    CHECK(db.open(dbPath, &err));
+
+    const auto comps = db.companies();
+    CHECK(comps.size() == 12);
+    CHECK(comps[0].ticker == "WALTON");
+    CHECK(comps[5].ticker == "SQURPHARMA");
+    CHECK(comps[11].ticker == "MARICO");
+    for (const Company& c : comps) {
+        CHECK(!c.sector.isEmpty());
+        CHECK(!c.marketCap.isEmpty());
+        CHECK(c.peRatio > 0.0);
+        CHECK(!c.description.isEmpty());
+    }
+
+    CHECK(db.registerUser("Test User", "123456789012", "01711111111", "secret", 500000,
+                          &err, "Visa **** 0366"));
+    CHECK(!db.registerUser("Dup User", "999999999999", "01711111111", "secret", 100, &err));
+
+    const auto uid = db.login("01711111111", "secret");
+    CHECK(uid.has_value());
+    CHECK(!db.login("01711111111", "wrong").has_value());
+
+    // Pending by default -> transactions blocked until admin approves
+    CHECK(db.userStatus(*uid) == "pending");
+    CHECK(!db.isUserApproved(*uid));
+    CHECK(!db.addFunds(*uid, 100000, &err));
+    CHECK(db.buy(*uid, 1, 1, &err) == Database::TradeResult::AccountNotApproved);
+    CHECK(db.sell(*uid, 1, 1, &err) == Database::TradeResult::AccountNotApproved);
+
+    const auto pendingList = db.users("pending");
+    CHECK(pendingList.size() == 1);
+    CHECK(pendingList[0].cardMasked == "Visa **** 0366");
+
+    // Admin approves
+    CHECK(db.setUserStatus(*uid, "approved", &err));
+    CHECK(db.isUserApproved(*uid));
+
+    CHECK(db.walletBalance(*uid) == 500000);
+    CHECK(db.addFunds(*uid, 100000, &err));
+    CHECK(db.walletBalance(*uid) == 600000);
+
+    // Buy 2 WALTON @ 1050.00 = 2100.00 (210000 paisa)
+    CHECK(db.buy(*uid, 1, 2, &err) == Database::TradeResult::Ok);
+    CHECK(db.walletBalance(*uid) == 390000);
+    CHECK(db.sharesOwned(*uid, 1) == 2);
+
+    // Insufficient funds
+    CHECK(db.buy(*uid, 1, 100, &err) == Database::TradeResult::InsufficientFunds);
+    CHECK(db.sharesOwned(*uid, 1) == 2);
+
+    // Sell 1 WALTON
+    CHECK(db.sell(*uid, 1, 1, &err) == Database::TradeResult::Ok);
+    CHECK(db.walletBalance(*uid) == 495000);
+    CHECK(db.sharesOwned(*uid, 1) == 1);
+
+    // Insufficient shares
+    CHECK(db.sell(*uid, 1, 5, &err) == Database::TradeResult::InsufficientShares);
+
+    const auto h = db.holdings(*uid);
+    CHECK(h.size() == 1);
+    CHECK(h[0].ticker == "WALTON");
+    CHECK(h[0].shares == 1);
+
+    // Admin rejects -> transactions blocked again
+    CHECK(db.setUserStatus(*uid, "rejected", &err));
+    CHECK(!db.isUserApproved(*uid));
+    CHECK(db.buy(*uid, 1, 1, &err) == Database::TradeResult::AccountNotApproved);
+    CHECK(!db.addFunds(*uid, 10000, &err));
+
+    db.close();
+}
+
+void testLegacyDatabase()
+{
+    const QString legacySrc = QStringLiteral("C:/Users/DAS/Downloads/DSE-main/stock_market.db");
+    if (!QFileInfo::exists(legacySrc)) {
+        std::cout << "Skipping legacy DB test (source file not found).\n";
+        return;
+    }
+
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString copyPath = tmp.filePath("legacy_copy.db");
+    CHECK(QFile::copy(legacySrc, copyPath));
+
+    Database db;
+    QString err;
+    CHECK(db.open(copyPath, &err));
+    if (!err.isEmpty()) {
+        std::cerr << "Legacy DB open error: " << err.toStdString() << '\n';
+    }
+
+    const auto comps = db.companies();
+    CHECK(comps.size() == 12);
+    CHECK(comps[0].price == 10000); // Preserves legacy WALTON price 100.00
+    CHECK(!comps[0].description.isEmpty());
+
+    const auto uid = db.login("01516592382", "password1");
+    CHECK(uid == 1);
+    CHECK(db.isUserApproved(1)); // Legacy users migrate as approved
+    const auto bal = db.walletBalance(1);
+    CHECK(bal.has_value());
+    CHECK(*bal == 955000); // 9550.00
+
+    const qint64 beforeWalton = db.sharesOwned(1, 1);
+    CHECK(beforeWalton == 35);
+    CHECK(db.buy(1, 1, 5, &err) == Database::TradeResult::Ok);
+    CHECK(db.sharesOwned(1, 1) == 40);
+    CHECK(db.sell(1, 1, 5, &err) == Database::TradeResult::Ok);
+    CHECK(db.sharesOwned(1, 1) == 35);
+    CHECK(db.walletBalance(1) == 955000);
+
+    // Verify large REAL balance (>= 1,000,000 Taka) does not fail due to scientific notation
+    CHECK(db.addFunds(1, 150000000, &err)); // +1,500,000.00
+    CHECK(db.walletBalance(1) == 150955000);
+
+    db.close();
+}
+
+void testMarketAndGuiWalk()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    Database db;
+    QString err;
+    CHECK(db.open(tmp.filePath("gui.db"), &err));
+    CHECK(db.registerUser("GUI User", "123456789012", "01722222222", "pw", 250000,
+                          &err, "Visa **** 0366"));
+    const auto uid = db.login("01722222222", "pw");
+    CHECK(uid.has_value());
+    CHECK(db.setUserStatus(*uid, "approved", &err));
+
+    Theme::instance().setMode(Theme::Mode::Dark);
+    CHECK(qApp->styleSheet().isEmpty());
+
+    MainWindow w(&db);
+    w.show();
+    QApplication::processEvents();
+
+    auto* sim = w.findChild<MarketSimulator*>();
+    CHECK(sim != nullptr);
+    if (sim) {
+        const auto before = sim->series(1);
+        CHECK(before.history.size() == 30);
+        CHECK(before.candles.size() == 30);
+        for (const Candle& cd : before.candles) {
+            CHECK(cd.high >= std::max(cd.open, cd.close));
+            CHECK(cd.low <= std::min(cd.open, cd.close));
+        }
+        CHECK(before.volatilityPct >= 0.0);
+        CHECK(before.sma5 > 0.0);
+        CHECK(before.maxDrawdownPct >= 0.0);
+
+        sim->tick();
+        const auto after = sim->series(1);
+        CHECK(after.history.size() == 31);
+        CHECK(after.candles.size() == 31);
+        CHECK(after.volume > before.volume);
+        const auto dbComp = db.company(1);
+        CHECK(dbComp.has_value());
+        CHECK(dbComp->price == after.currentPrice);
+    }
+
+    const auto windowButtons = w.findChildren<QPushButton*>();
+    CHECK(windowButtons.size() >= 10);
+    for (const QPushButton* btn : windowButtons) {
+        CHECK(btn->styleSheet().isEmpty());
+    }
+
+    auto* themeBtn = w.findChild<QPushButton*>("themeToggleButton");
+    CHECK(themeBtn != nullptr);
+    if (themeBtn) {
+        CHECK(themeBtn->isCheckable());
+        CHECK(themeBtn->styleSheet().isEmpty());
+        CHECK(themeBtn->icon().isNull());
+        CHECK(themeBtn->isChecked());
+        CHECK(themeBtn->text() == "Dark Mode");
+    }
+
+    auto* stack = w.findChild<QStackedWidget*>();
+    CHECK(stack != nullptr);
+    if (stack && themeBtn) {
+        CHECK(stack->count() == 5);
+        for (int i = 0; i < stack->count(); ++i) {
+            stack->setCurrentIndex(i);
+            QApplication::processEvents();
+            CHECK(themeBtn->isVisible());
+        }
+        stack->setCurrentIndex(0);
+        QApplication::processEvents();
+    }
+
+    w.resize(1200, 800);
+    QApplication::processEvents();
+    w.resize(500, 400);
+    QApplication::processEvents();
+    CHECK(w.width() >= 500 && w.height() >= 400);
+
+    // Verify all three QtCharts widgets render cleanly in Dark and Light modes
+    PriceChartWidget chart;
+    chart.resize(400, 200);
+    if (sim) {
+        chart.setSeries("WALTON", sim->series(1));
+    }
+    PortfolioChartWidget portChart;
+    portChart.resize(240, 180);
+    portChart.setHoldings({{"WALTON", 5000.0}, {"GP", 2500.0}});
+    MarketBarChartWidget barChart;
+    barChart.resize(480, 200);
+    barChart.setVolumes({"WALTON", "GP"}, {45.2, 31.8});
+
+    CHECK(!chart.grab().isNull());
+    CHECK(!portChart.grab().isNull());
+    CHECK(!barChart.grab().isNull());
+
+    if (themeBtn) {
+        themeBtn->click();
+        QApplication::processEvents();
+        CHECK(Theme::instance().mode() == Theme::Mode::Light);
+        CHECK(qApp->styleSheet().isEmpty());
+        CHECK(!themeBtn->isChecked());
+        CHECK(themeBtn->text() == "Light Mode");
+
+        CHECK(!chart.grab().isNull());
+        CHECK(!portChart.grab().isNull());
+        CHECK(!barChart.grab().isNull());
+
+        themeBtn->click();
+        QApplication::processEvents();
+        CHECK(Theme::instance().mode() == Theme::Mode::Dark);
+        CHECK(qApp->styleSheet().isEmpty());
+        CHECK(themeBtn->isChecked());
+        CHECK(themeBtn->text() == "Dark Mode");
+    }
+
+    AddFundsDialog afDlg(&w);
+    const auto afButtons = afDlg.findChildren<QPushButton*>();
+    CHECK(afButtons.size() >= 2);
+    for (const QPushButton* btn : afButtons) {
+        CHECK(btn->styleSheet().isEmpty());
+    }
+
+    CompanyDialog dlg(&db, sim, *uid, 6, &w); // SQURPHARMA (no PNG, tests native badge)
+    dlg.show();
+    QApplication::processEvents();
+    const auto dialogButtons = dlg.findChildren<QPushButton*>();
+    CHECK(dialogButtons.size() == 2);
+    for (const QPushButton* btn : dialogButtons) {
+        CHECK(btn->styleSheet().isEmpty());
+    }
+    dlg.close();
+    QApplication::processEvents();
+
+    w.close();
+    QApplication::processEvents();
+    db.close();
+}
+
+void testConcurrentStress()
+{
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString dbPath = tmp.filePath("stress.db");
+
+    Database db;
+    QString err;
+    CHECK(db.open(dbPath, &err));
+
+    constexpr int kInitialUsers = 200;
+    std::vector<int> userIds;
+    userIds.reserve(kInitialUsers);
+    for (int i = 0; i < kInitialUsers; ++i) {
+        const QString nid   = QString("12345678%1").arg(i, 4, 10, QChar('0'));
+        const QString phone = QString("0170000%1").arg(i, 4, 10, QChar('0'));
+        CHECK(db.registerUser("User " + QString::number(i), nid, phone, "pw", 10000000, &err, "Visa **** 0366"));
+        const auto uid = db.login(phone, "pw");
+        CHECK(uid.has_value());
+        if (uid) {
+            CHECK(db.setUserStatus(*uid, "approved", &err));
+            userIds.push_back(*uid);
+        }
+    }
+    CHECK(static_cast<int>(userIds.size()) == kInitialUsers);
+
+    std::atomic<int> errors{0};
+    constexpr int kThreads = 8;
+    constexpr int kOpsPerThread = 250;
+
+    std::vector<std::thread> workers;
+    workers.reserve(kThreads);
+    for (int t = 0; t < kThreads; ++t) {
+        workers.emplace_back([&, t] {
+            for (int i = 0; i < kOpsPerThread; ++i) {
+                const int idx = (t * kOpsPerThread + i) % kInitialUsers;
+                const int uid = userIds[idx];
+                const int cid = ((t + i) % 12) + 1;
+                const QString phone = QString("0170000%1").arg(idx, 4, 10, QChar('0'));
+
+                QString localErr;
+                switch (i % 6) {
+                case 0:
+                    if (!db.addFunds(uid, 5000, &localErr)) ++errors;
+                    break;
+                case 1: {
+                    const auto res = db.buy(uid, cid, 1, &localErr);
+                    if (res != Database::TradeResult::Ok && res != Database::TradeResult::InsufficientFunds) ++errors;
+                    break;
+                }
+                case 2: {
+                    const auto res = db.sell(uid, cid, 1, &localErr);
+                    if (res != Database::TradeResult::Ok && res != Database::TradeResult::InsufficientShares) ++errors;
+                    break;
+                }
+                case 3:
+                    if (!db.login(phone, "pw").has_value() || !db.walletBalance(uid).has_value()) ++errors;
+                    break;
+                case 4:
+                    if (db.companies().size() != 12) ++errors;
+                    (void)db.holdings(uid);
+                    break;
+                case 5:
+                    if (i % 30 == 5) {
+                        const int seq = t * kOpsPerThread + i;
+                        const QString newNid   = QString("9999%1").arg(seq, 8, 10, QChar('0'));
+                        const QString newPhone = QString("018%1").arg(seq, 8, 10, QChar('0'));
+                        if (!db.registerUser("Dyn " + QString::number(seq), newNid, newPhone, "pw", 50000, &localErr)) {
+                            ++errors;
+                        } else if (const auto newUid = db.login(newPhone, "pw")) {
+                            if (!db.setUserStatus(*newUid, "approved", &localErr)) ++errors;
+                        } else {
+                            ++errors;
+                        }
+                    } else if (!db.updateCompanyPrices({{cid, 10000 + (i % 50) * 100}})) {
+                        ++errors;
+                    }
+                    break;
+                }
+            }
+        });
+    }
+    for (auto& th : workers) th.join();
+
+    CHECK(errors.load() == 0);
+
+    const auto expectedUsers = db.users();
+    const auto expectedComps = db.companies();
+    QVector<Money::Paisa> expectedBalances;
+    QVector<qint64> expectedWaltonShares;
+    for (int uid : userIds) {
+        expectedBalances.push_back(db.walletBalance(uid).value_or(-1));
+        expectedWaltonShares.push_back(db.sharesOwned(uid, 1));
+    }
+    db.close();
+
+    // Reopen in a fresh Database instance and verify exact persistence from SQLite on disk
+    Database reloaded;
+    CHECK(reloaded.open(dbPath, &err));
+    CHECK(reloaded.users().size() == expectedUsers.size());
+    CHECK(reloaded.companies().size() == expectedComps.size());
+    for (int i = 0; i < expectedComps.size(); ++i) {
+        CHECK(reloaded.companies()[i].price == expectedComps[i].price);
+    }
+    for (int i = 0; i < kInitialUsers; ++i) {
+        CHECK(reloaded.walletBalance(userIds[i]).value_or(-1) == expectedBalances[i]);
+        CHECK(reloaded.sharesOwned(userIds[i], 1) == expectedWaltonShares[i]);
+    }
+    reloaded.close();
+}
+
+} // namespace
+
+int main(int argc, char* argv[])
+{
+    QApplication app(argc, argv);
+
+    testResources();
+    testMoney();
+    testCardValidator();
+    testFreshDatabaseAndAdminFlow();
+    testLegacyDatabase();
+    testMarketAndGuiWalk();
+    testConcurrentStress();
+
+    if (g_failures > 0) {
+        std::cerr << g_failures << " check(s) failed.\n";
+        return 1;
+    }
+    std::cout << "All DSE verification checks passed.\n";
+    return 0;
+}

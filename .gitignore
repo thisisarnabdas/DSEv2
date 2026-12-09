@@ -1,0 +1,18 @@
+# Build & deployment artifacts
+build/
+dist/
+cmake-build-*/
+CMakeUserPresets.json
+
+# Runtime SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# IDE & OS metadata
+.vscode/
+.vs/
+.idea/
+*.user
+.DS_Store
+Thumbs.db

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Dhaka Stock Exchange
+Exec=dse
+Icon=bd.dse.app
+Categories=Finance;Office;
+Terminal=false

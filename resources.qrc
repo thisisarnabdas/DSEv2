@@ -1,0 +1,19 @@
+<RCC>
+  <qresource prefix="/">
+    <file>images/login.jpg</file>
+    <file>images/logo.png</file>
+    <file>images/loginImg.png</file>
+    <file>images/signup.png</file>
+    <file>images/dark.png</file>
+    <file>images/light.png</file>
+    <file>images/bagw.png</file>
+    <file>images/bagb.png</file>
+    <file>images/eye.png</file>
+    <file>images/logout.png</file>
+    <file>images/WALTON.png</file>
+    <file>images/GP.png</file>
+    <file>images/ACI.png</file>
+    <file>images/DBBL.png</file>
+    <file>images/LANKABANGLA.png</file>
+  </qresource>
+</RCC>
