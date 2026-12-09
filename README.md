@@ -1,4 +1,4 @@
-# 📈 Dhaka Stock Exchange (DSE) — Qt 6 C++17 Desktop App
+# 📈 DSEv2 — Dhaka Stock Exchange (Qt 6 C++17 Desktop App)
 
 [![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus)](https://isocpp.org/)
 [![Qt 6](https://img.shields.io/badge/Qt-6.5%2B%20Widgets%20%26%20Charts-41CD52?style=for-the-badge&logo=qt)](https://www.qt.io/)
@@ -7,7 +7,7 @@
 [![CMake](https://img.shields.io/badge/CMake-3.21%2B-064F8C?style=for-the-badge&logo=cmake)](https://cmake.org/)
 [![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
 
-A native **C++17 / Qt 6 Widgets** desktop trading simulator for the **Dhaka Stock Exchange (DSE)**, featuring live Geometric Brownian Motion OHLC candlestick charts, GNU Scientific Library (GSL) quantitative analytics, a concurrent SQLite3 storage engine, Luhn credit card verification, and an admin approval workflow.
+A native **C++17 / Qt 6 Widgets** desktop trading simulator (**DSEv2**) for the **Dhaka Stock Exchange (DSE)**, featuring live Geometric Brownian Motion OHLC candlestick charts, GNU Scientific Library (GSL) quantitative analytics, a concurrent SQLite3 storage engine, Luhn credit card verification, and an admin approval workflow.
 
 ---
 
@@ -28,7 +28,7 @@ A native **C++17 / Qt 6 Widgets** desktop trading simulator for the **Dhaka Stoc
   - Integer `qint64` paisa arithmetic (`1 Taka = 100 Paisa`) in `Money.h` to prevent floating-point drift.
   - O(1) in-memory cache guarded by `std::shared_mutex` backed by WAL-mode `SQLite3` (`BEGIN IMMEDIATE` transactions) — compatible with legacy `stock_market.db` files.
 - **Cross-Platform & Wayland-Ready**:
-  - Proper `desktopFileName` (`bd.dse.app`), `QStackedWidget` navigation, transient parent dialogs, and DPR-aware image scaling for Linux (Wayland/X11), Windows, and macOS.
+  - Proper `desktopFileName` (`bd.dsev2.app`), `QStackedWidget` navigation, transient parent dialogs, and DPR-aware image scaling for Linux (Wayland/X11), Windows, and macOS.
 
 ---
 
@@ -47,10 +47,10 @@ A native **C++17 / Qt 6 Widgets** desktop trading simulator for the **Dhaka Stoc
 ## 📁 Project Structure
 
 ```text
-DhakaStockExchange/
+DSEv2/
 ├── CMakeLists.txt           # CMake build, install & CTest configuration
 ├── resources.qrc            # Embedded image assets
-├── bd.dse.app.desktop       # Linux/Wayland desktop entry
+├── bd.dsev2.app.desktop     # Linux/Wayland desktop entry
 ├── LICENSE                  # GNU General Public License v3.0
 ├── images/                  # App & company logos (embedded via qrc)
 ├── src/
@@ -87,6 +87,12 @@ DhakaStockExchange/
 - **SQLite3** development library
 - **GNU GSL** (`gsl` and `gslcblas`)
 
+### Clone
+```bash
+git clone https://github.com/thisisarnabdas/DSEv2.git
+cd DSEv2
+```
+
 ### Windows (MSYS2 UCRT64)
 
 1. Install dependencies in MSYS2 UCRT64:
@@ -100,7 +106,7 @@ DhakaStockExchange/
    cmake --build build --parallel
    ctest --test-dir build --output-on-failure
    ```
-3. Run `./build/dse.exe` (or deploy to `dist/` with `cmake --install build --prefix dist`).
+3. Run `./build/DSEv2.exe` (or deploy to `dist/` with `cmake --install build --prefix dist`).
 
 ### Linux (Ubuntu / Debian)
 
@@ -110,7 +116,7 @@ sudo apt install -y build-essential cmake ninja-build qt6-base-dev qt6-charts-de
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-./build/dse
+./build/DSEv2
 ```
 
 ### Linux (Arch Linux)
@@ -120,7 +126,7 @@ sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-charts sqlite gsl
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-./build/dse
+./build/DSEv2
 ```
 
 ### macOS (Homebrew)
@@ -130,7 +136,7 @@ brew install cmake ninja qt@6 sqlite gsl
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$(brew --prefix qt@6)"
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-open build/dse.app
+open build/DSEv2.app
 ```
 
 ---
@@ -145,7 +151,7 @@ open build/dse.app
   - **Phone:** 11 digits starting with `01` (e.g. `01711111111`)
   - **Valid Luhn Test Cards:** `4532 0151 1283 0366` (Visa), `5500 0000 0000 0004` (Mastercard), `3782 822463 10005` (Amex)
 
-**Database Location:** On startup, `dse` uses `stock_market.db` next to the executable if present; otherwise it creates one in the per-user `AppDataLocation` (e.g. `%APPDATA%\DSE\Dhaka Stock Exchange\` on Windows or `~/.local/share/DSE/Dhaka Stock Exchange/` on Linux).
+**Database Location:** On startup, `DSEv2` uses `stock_market.db` next to the executable if present; otherwise it creates one in the per-user `AppDataLocation` (e.g. `%APPDATA%\DSEv2\DSEv2\` on Windows or `~/.local/share/DSEv2/DSEv2/` on Linux).
 
 ---
 
@@ -164,4 +170,5 @@ This project is licensed under the **GNU General Public License v3.0 (GPLv3)** �
 ## 📞 Contact
 
 **Arnab Das** — `arnab.das@g.bracu.ac.bd`
-Original Project: https://github.com/thisisarnabdas/CSE370
+Repository: https://github.com/thisisarnabdas/DSEv2
+Original Python Project (v1): https://github.com/thisisarnabdas/CSE370

@@ -16,7 +16,7 @@
 MainWindow::MainWindow(Database* db, QWidget* parent)
     : QMainWindow(parent), m_db(db)
 {
-    setWindowTitle("Dhaka Stock Exchange");
+    setWindowTitle("DSEv2 — Dhaka Stock Exchange");
     setWindowIcon(QIcon(":/images/logo.png"));   // ignored on Wayland; app_id/.desktop supplies it
     resize(1024, 680);
     setMinimumSize(500, 400);
@@ -46,8 +46,8 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     connect(aboutBtn, &QPushButton::clicked, this, [this] {
         QMessageBox::about(
             this,
-            "About Dhaka Stock Exchange",
-            "Dhaka Stock Exchange v1.0\n"
+            "About DSEv2",
+            "DSEv2 (Dhaka Stock Exchange) v2.0\n"
             "License: GNU General Public License v3.0 (GPLv3)\n\n"
             "Components:\n"
             "- Qt 6 Charts (GPLv3)\n"

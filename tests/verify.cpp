@@ -507,6 +507,6 @@ int main(int argc, char* argv[])
         std::cerr << g_failures << " check(s) failed.\n";
         return 1;
     }
-    std::cout << "All DSE verification checks passed.\n";
+    std::cout << "All DSEv2 verification checks passed.\n";
     return 0;
 }

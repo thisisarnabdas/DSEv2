@@ -40,10 +40,10 @@ int main(int argc, char* argv[])
 {
     // Wayland: app_id must equal the .desktop file basename for icon/taskbar grouping.
     // Qt derives app_id from desktopFileName (Qt 6.5+), so set it before QApplication.
-    QGuiApplication::setDesktopFileName("bd.dse.app");
-    QCoreApplication::setOrganizationName("DSE");
-    QCoreApplication::setApplicationName("Dhaka Stock Exchange");
-    QCoreApplication::setApplicationVersion("1.0");
+    QGuiApplication::setDesktopFileName("bd.dsev2.app");
+    QCoreApplication::setOrganizationName("DSEv2");
+    QCoreApplication::setApplicationName("DSEv2");
+    QCoreApplication::setApplicationVersion("2.0");
 
     // Qt 6 is per-monitor DPI aware everywhere; keep fractional scaling crisp on
     // Wayland/Windows rather than rounding to integers.

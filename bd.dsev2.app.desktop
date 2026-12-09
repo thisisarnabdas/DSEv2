@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Dhaka Stock Exchange
-Exec=dse
-Icon=bd.dse.app
+Name=DSEv2
+Exec=DSEv2
+Icon=bd.dsev2.app
 Categories=Finance;Office;
 Terminal=false

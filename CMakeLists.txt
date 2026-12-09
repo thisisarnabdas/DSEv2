@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(DhakaStockExchange VERSION 1.0 LANGUAGES CXX)
+project(DSEv2 VERSION 2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,7 +12,7 @@ find_package(GSL REQUIRED)
 
 qt_standard_project_setup()
 
-set(DSE_APP_SOURCES
+set(DSEV2_APP_SOURCES
     src/Money.h
     src/FastDb.h
     src/CardValidator.h
@@ -33,50 +33,50 @@ set(DSE_APP_SOURCES
     resources.qrc
 )
 
-qt_add_executable(dse
+qt_add_executable(DSEv2
     src/main.cpp
-    ${DSE_APP_SOURCES}
+    ${DSEV2_APP_SOURCES}
 )
 
-target_link_libraries(dse PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
+target_link_libraries(DSEv2 PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
 
 # GUI subsystem on Windows / app bundle on macOS. Console stays on for the banner
 # via WIN32_EXECUTABLE OFF; flip to ON for a release build without a console.
-set_target_properties(dse PROPERTIES
+set_target_properties(DSEv2 PROPERTIES
     WIN32_EXECUTABLE OFF
     MACOSX_BUNDLE ON
-    MACOSX_BUNDLE_GUI_IDENTIFIER "bd.dse.app"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "bd.dsev2.app"
 )
 
-install(TARGETS dse
+install(TARGETS DSEv2
     BUNDLE DESTINATION .
     RUNTIME DESTINATION bin
 )
 
 if(UNIX AND NOT APPLE)
     include(GNUInstallDirs)
-    install(FILES bd.dse.app.desktop
+    install(FILES bd.dsev2.app.desktop
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
     )
     install(FILES images/logo.png
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps"
-        RENAME bd.dse.app.png
+        RENAME bd.dsev2.app.png
     )
 endif()
 
 # Deploy Qt runtime next to the binary (Qt 6.3+).
-qt_generate_deploy_app_script(TARGET dse OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)
+qt_generate_deploy_app_script(TARGET DSEv2 OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)
 install(SCRIPT ${deploy_script})
 
-option(DSE_BUILD_TESTS "Build automated tests" ON)
-if(DSE_BUILD_TESTS)
+option(DSEV2_BUILD_TESTS "Build automated tests" ON)
+if(DSEV2_BUILD_TESTS)
     enable_testing()
-    qt_add_executable(dse_verify
+    qt_add_executable(dsev2_verify
         tests/verify.cpp
-        ${DSE_APP_SOURCES}
+        ${DSEV2_APP_SOURCES}
     )
-    target_include_directories(dse_verify PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(dse_verify PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
-    add_test(NAME dse_verify COMMAND dse_verify)
-    set_tests_properties(dse_verify PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    target_include_directories(dsev2_verify PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(dsev2_verify PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
+    add_test(NAME dsev2_verify COMMAND dsev2_verify)
+    set_tests_properties(dsev2_verify PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()
