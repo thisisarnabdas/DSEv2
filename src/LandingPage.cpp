@@ -29,13 +29,9 @@ LandingPage::LandingPage(QWidget* parent) : QWidget(parent)
     auto* signBtn = new QPushButton("Sign-Up", card);
     col->addWidget(signBtn);
 
-    auto* closeBtn = new QPushButton("Close App", card);
-    col->addWidget(closeBtn);
-
     col->addStretch(1);
     root->addWidget(card);
 
     connect(loginBtn, &QPushButton::clicked, this, &LandingPage::loginRequested);
     connect(signBtn,  &QPushButton::clicked, this, &LandingPage::signupRequested);
-    connect(closeBtn, &QPushButton::clicked, this, &LandingPage::closeRequested);
 }

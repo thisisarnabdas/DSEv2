@@ -9,5 +9,4 @@ public:
 signals:
     void loginRequested();
     void signupRequested();
-    void closeRequested();
 };

@@ -291,6 +291,7 @@ void testMarketAndGuiWalk()
     CHECK(windowButtons.size() >= 10);
     for (const QPushButton* btn : windowButtons) {
         CHECK(btn->styleSheet().isEmpty());
+        CHECK(btn->text() != "Close App");
     }
 
     CHECK(w.findChild<QPushButton*>("themeToggleButton") == nullptr);

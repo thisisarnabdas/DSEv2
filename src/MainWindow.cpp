@@ -113,7 +113,6 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
 
     connect(m_landing, &LandingPage::loginRequested,  this, &MainWindow::showLogin);
     connect(m_landing, &LandingPage::signupRequested, this, &MainWindow::showSignup);
-    connect(m_landing, &LandingPage::closeRequested,  this, &QWidget::close);
 
     connect(m_login,     &LoginPage::backRequested,     this, &MainWindow::showLanding);
     connect(m_login,     &LoginPage::loggedIn,          this, &MainWindow::showDashboard);
