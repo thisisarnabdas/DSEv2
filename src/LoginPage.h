@@ -14,6 +14,7 @@ public:
 signals:
     void loggedIn(int userId);
     void adminLoggedIn();
+    void demoLoggedIn();
     void backRequested();
 
 private:

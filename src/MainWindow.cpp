@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "Database.h"
 #include "LandingPage.h"
 #include "LoginPage.h"
 #include "SignupPage.h"
@@ -113,10 +114,12 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
 
     connect(m_landing, &LandingPage::loginRequested,  this, &MainWindow::showLogin);
     connect(m_landing, &LandingPage::signupRequested, this, &MainWindow::showSignup);
+    connect(m_landing, &LandingPage::demoRequested,   this, &MainWindow::showDemo);
 
     connect(m_login,     &LoginPage::backRequested,     this, &MainWindow::showLanding);
     connect(m_login,     &LoginPage::loggedIn,          this, &MainWindow::showDashboard);
     connect(m_login,     &LoginPage::adminLoggedIn,     this, &MainWindow::showAdmin);
+    connect(m_login,     &LoginPage::demoLoggedIn,      this, &MainWindow::showDemo);
     connect(m_signup,    &SignupPage::backRequested,    this, &MainWindow::showLanding);
     connect(m_signup,    &SignupPage::registered,       this, &MainWindow::showLanding);
     connect(m_dashboard, &DashboardPage::logoutRequested, this, &MainWindow::showLanding);
@@ -284,6 +287,12 @@ void MainWindow::showDashboard(int userId)
 {
     m_dashboard->setUser(userId);
     m_stack->setCurrentWidget(m_dashboard);
+}
+
+void MainWindow::showDemo()
+{
+    m_db->resetDemoSession();
+    showDashboard(Database::kDemoUserId);
 }
 
 void MainWindow::showAdmin()

@@ -29,9 +29,14 @@ LandingPage::LandingPage(QWidget* parent) : QWidget(parent)
     auto* signBtn = new QPushButton("Sign-Up", card);
     col->addWidget(signBtn);
 
+    auto* demoBtn = new QPushButton("Try Demo Account", card);
+    demoBtn->setObjectName("demoButton");
+    col->addWidget(demoBtn);
+
     col->addStretch(1);
     root->addWidget(card);
 
     connect(loginBtn, &QPushButton::clicked, this, &LandingPage::loginRequested);
     connect(signBtn,  &QPushButton::clicked, this, &LandingPage::signupRequested);
+    connect(demoBtn,  &QPushButton::clicked, this, &LandingPage::demoRequested);
 }

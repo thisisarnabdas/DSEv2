@@ -63,23 +63,44 @@ bool Database::isAdminCredentials(const QString& id, const QString& password)
         && password == QString::fromLatin1(kAdminPassword);
 }
 
-Database::Database(QObject* parent) : QObject(parent) {}
+bool Database::isDemoCredentials(const QString& id, const QString& password)
+{
+    return id.trimmed().compare(QString::fromLatin1(kDemoUsername), Qt::CaseInsensitive) == 0
+        && password == QString::fromLatin1(kDemoPassword);
+}
+
+void Database::resetDemoSession()
+{
+    std::unique_lock lock(m_rw);
+    m_demo.balance = 25000000; // ৳ 250,000.00 sandbox balance
+    m_demo.shares = {
+        {1, 25}, // WALTON
+        {2, 40}, // GP
+        {6, 30}, // SQURPHARMA
+        {7, 50}  // BRACBANK
+    };
+}
+
+Database::Database(QObject* parent) : QObject(parent) { resetDemoSession(); }
 Database::~Database() { close(); }
 
 bool Database::open(const QString& path, QString* error)
 {
-    std::unique_lock lock(m_rw);
-    m_users.clear();
-    m_phoneIndex.clear();
-    m_companies.clear();
-    m_companyOrder.clear();
-    m_shares.clear();
+    {
+        std::unique_lock lock(m_rw);
+        m_users.clear();
+        m_phoneIndex.clear();
+        m_companies.clear();
+        m_companyOrder.clear();
+        m_shares.clear();
 
-    if (!m_sql.open(path, error)) return false;
-    if (!ensureSchema(error) || !loadCache()) {
-        m_sql.close();
-        return false;
+        if (!m_sql.open(path, error)) return false;
+        if (!ensureSchema(error) || !loadCache()) {
+            m_sql.close();
+            return false;
+        }
     }
+    resetDemoSession();
     return true;
 }
 
@@ -284,6 +305,7 @@ bool Database::registerUser(const QString& fullName, const QString& nid, const Q
 
 QString Database::userStatus(int userId) const
 {
+    if (isDemoUser(userId)) return QStringLiteral("approved");
     std::shared_lock lock(m_rw);
     const auto it = m_users.find(userId);
     return it == m_users.end() ? QStringLiteral("unknown") : it->second.rec.status;
@@ -296,6 +318,10 @@ bool Database::isUserApproved(int userId) const
 
 bool Database::setUserStatus(int userId, const QString& status, QString* error)
 {
+    if (isDemoUser(userId)) {
+        if (error) *error = "Demo user cannot be modified.";
+        return false;
+    }
     if (status != "pending" && status != "approved" && status != "rejected") {
         if (error) *error = "Invalid account status.";
         return false;
@@ -328,6 +354,7 @@ QVector<UserRecord> Database::users(const QString& statusFilter) const
 std::optional<Money::Paisa> Database::walletBalance(int userId) const
 {
     std::shared_lock lock(m_rw);
+    if (isDemoUser(userId)) return m_demo.balance;
     const auto it = m_users.find(userId);
     if (it == m_users.end()) return std::nullopt;
     return it->second.rec.balance;
@@ -338,6 +365,14 @@ bool Database::addFunds(int userId, Money::Paisa amount, QString* error)
     if (amount <= 0) { if (error) *error = "Amount must be positive."; return false; }
 
     std::unique_lock lock(m_rw);
+    if (isDemoUser(userId)) {
+        if (m_demo.balance > std::numeric_limits<Money::Paisa>::max() - amount) {
+            if (error) *error = "Wallet balance overflow.";
+            return false;
+        }
+        m_demo.balance += amount;
+        return true;
+    }
     auto it = m_users.find(userId);
     if (it == m_users.end()) { if (error) *error = "User wallet not found."; return false; }
     if (it->second.rec.status.compare(QStringLiteral("approved"), Qt::CaseInsensitive) != 0) {
@@ -421,9 +456,13 @@ QVector<Holding> Database::holdings(int userId) const
 {
     std::shared_lock lock(m_rw);
     QVector<Holding> out;
-    const auto uIt = m_shares.find(userId);
-    if (uIt == m_shares.end()) return out;
-    for (const auto& kv : uIt->second) {
+    const auto* shareMap = &m_demo.shares;
+    if (!isDemoUser(userId)) {
+        const auto uIt = m_shares.find(userId);
+        if (uIt == m_shares.end()) return out;
+        shareMap = &uIt->second;
+    }
+    for (const auto& kv : *shareMap) {
         if (kv.second <= 0) continue;
         const auto cIt = m_companies.find(kv.first);
         if (cIt != m_companies.end()) {
@@ -437,10 +476,14 @@ QVector<Holding> Database::holdings(int userId) const
 qint64 Database::sharesOwned(int userId, int companyId) const
 {
     std::shared_lock lock(m_rw);
-    const auto uIt = m_shares.find(userId);
-    if (uIt == m_shares.end()) return 0;
-    const auto cIt = uIt->second.find(companyId);
-    return cIt == uIt->second.end() ? 0 : cIt->second;
+    const auto* shareMap = &m_demo.shares;
+    if (!isDemoUser(userId)) {
+        const auto uIt = m_shares.find(userId);
+        if (uIt == m_shares.end()) return 0;
+        shareMap = &uIt->second;
+    }
+    const auto cIt = shareMap->find(companyId);
+    return cIt == shareMap->end() ? 0 : cIt->second;
 }
 
 bool Database::setSharesSql(int userId, int companyId, qint64 shares, QString* error)
@@ -461,9 +504,30 @@ Database::TradeResult Database::buy(int userId, int companyId, qint64 qty, QStri
     if (qty <= 0) { if (error) *error = "Quantity must be positive."; return TradeResult::DbError; }
 
     std::unique_lock lock(m_rw);
-    auto uIt = m_users.find(userId);
     auto cIt = m_companies.find(companyId);
-    if (uIt == m_users.end() || cIt == m_companies.end()) {
+    if (cIt == m_companies.end()) {
+        if (error) *error = "Company or wallet not found.";
+        return TradeResult::DbError;
+    }
+
+    const Money::Paisa price = cIt->second.price;
+    if (price > 0 && qty > std::numeric_limits<Money::Paisa>::max() / price) return TradeResult::InsufficientFunds;
+    const Money::Paisa cost = price * qty;
+
+    if (isDemoUser(userId)) {
+        if (m_demo.balance < cost) return TradeResult::InsufficientFunds;
+        const qint64 owned = m_demo.shares[companyId];
+        if (owned > std::numeric_limits<qint64>::max() - qty) {
+            if (error) *error = "Share count overflow.";
+            return TradeResult::DbError;
+        }
+        m_demo.balance -= cost;
+        m_demo.shares[companyId] = owned + qty;
+        return TradeResult::Ok;
+    }
+
+    auto uIt = m_users.find(userId);
+    if (uIt == m_users.end()) {
         if (error) *error = "Company or wallet not found.";
         return TradeResult::DbError;
     }
@@ -471,10 +535,6 @@ Database::TradeResult Database::buy(int userId, int companyId, qint64 qty, QStri
         if (error) *error = "Account is not approved for trading.";
         return TradeResult::AccountNotApproved;
     }
-
-    const Money::Paisa price = cIt->second.price;
-    if (price > 0 && qty > std::numeric_limits<Money::Paisa>::max() / price) return TradeResult::InsufficientFunds;
-    const Money::Paisa cost = price * qty;
     if (uIt->second.rec.balance < cost) return TradeResult::InsufficientFunds;
 
     const qint64 owned = m_shares[userId][companyId];
@@ -501,9 +561,33 @@ Database::TradeResult Database::sell(int userId, int companyId, qint64 qty, QStr
     if (qty <= 0) { if (error) *error = "Quantity must be positive."; return TradeResult::DbError; }
 
     std::unique_lock lock(m_rw);
-    auto uIt = m_users.find(userId);
     auto cIt = m_companies.find(companyId);
-    if (uIt == m_users.end() || cIt == m_companies.end()) {
+    if (cIt == m_companies.end()) {
+        if (error) *error = "Company or wallet not found.";
+        return TradeResult::DbError;
+    }
+
+    const Money::Paisa price = cIt->second.price;
+    if (price > 0 && qty > std::numeric_limits<Money::Paisa>::max() / price) {
+        if (error) *error = "Sale proceeds overflow.";
+        return TradeResult::DbError;
+    }
+    const Money::Paisa proceeds = price * qty;
+
+    if (isDemoUser(userId)) {
+        const qint64 owned = m_demo.shares[companyId];
+        if (owned < qty) return TradeResult::InsufficientShares;
+        if (m_demo.balance > std::numeric_limits<Money::Paisa>::max() - proceeds) {
+            if (error) *error = "Wallet balance overflow.";
+            return TradeResult::DbError;
+        }
+        m_demo.balance += proceeds;
+        m_demo.shares[companyId] = owned - qty;
+        return TradeResult::Ok;
+    }
+
+    auto uIt = m_users.find(userId);
+    if (uIt == m_users.end()) {
         if (error) *error = "Company or wallet not found.";
         return TradeResult::DbError;
     }
@@ -514,13 +598,6 @@ Database::TradeResult Database::sell(int userId, int companyId, qint64 qty, QStr
 
     const qint64 owned = m_shares[userId][companyId];
     if (owned < qty) return TradeResult::InsufficientShares;
-
-    const Money::Paisa price = cIt->second.price;
-    if (price > 0 && qty > std::numeric_limits<Money::Paisa>::max() / price) {
-        if (error) *error = "Sale proceeds overflow.";
-        return TradeResult::DbError;
-    }
-    const Money::Paisa proceeds = price * qty;
     if (uIt->second.rec.balance > std::numeric_limits<Money::Paisa>::max() - proceeds) {
         if (error) *error = "Wallet balance overflow.";
         return TradeResult::DbError;

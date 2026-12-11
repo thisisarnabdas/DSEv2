@@ -24,6 +24,7 @@ private slots:
     void showLogin();
     void showSignup();
     void showDashboard(int userId);
+    void showDemo();
     void showAdmin();
 
 private:

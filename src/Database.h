@@ -44,8 +44,15 @@ class Database : public QObject {
 public:
     static constexpr const char* kAdminUsername = "admin";
     static constexpr const char* kAdminPassword = "admin123";
+    static constexpr int         kDemoUserId    = 0;
+    static constexpr const char* kDemoUsername  = "demo";
+    static constexpr const char* kDemoPassword  = "demo123";
 
     static bool isAdminCredentials(const QString& id, const QString& password);
+    static bool isDemoCredentials(const QString& id, const QString& password);
+    static bool isDemoUser(int userId) { return userId == kDemoUserId; }
+
+    void resetDemoSession();
 
     explicit Database(QObject* parent = nullptr);
     ~Database() override;
@@ -89,6 +96,11 @@ private:
         QString    password;
     };
 
+    struct DemoSession {
+        Money::Paisa                      balance = 25000000;
+        std::unordered_map<int, qint64>   shares;
+    };
+
     bool hasColumn(const char* table, const char* column) const;
     bool ensureSchema(QString* error);
     bool loadCache();
@@ -101,4 +113,5 @@ private:
     std::unordered_map<int, Company> m_companies;
     QVector<int> m_companyOrder;
     std::unordered_map<int, std::unordered_map<int, qint64>> m_shares;
+    DemoSession m_demo;
 };

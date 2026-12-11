@@ -167,7 +167,9 @@ void DashboardPage::refresh()
 
     const QString status = m_db->userStatus(m_userId);
     const bool approved = (status.compare("approved", Qt::CaseInsensitive) == 0);
-    if (approved) {
+    if (Database::isDemoUser(m_userId)) {
+        m_statusBanner->setText("Demo Sandbox Mode — Approved showcase account (isolated; changes do not affect real data)");
+    } else if (approved) {
         m_statusBanner->setText("Account Status: Approved (Trading & wallet deposits enabled)");
     } else if (status.compare("rejected", Qt::CaseInsensitive) == 0) {
         m_statusBanner->setText("Account Status: Rejected — transactions are disabled.");

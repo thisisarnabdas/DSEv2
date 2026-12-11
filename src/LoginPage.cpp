@@ -27,7 +27,7 @@ LoginPage::LoginPage(Database* db, QWidget* parent) : QWidget(parent), m_db(db)
     col->addSpacing(30);
 
     m_phone = new QLineEdit(card);
-    m_phone->setPlaceholderText("Phone Number or Admin ID");
+    m_phone->setPlaceholderText("Phone Number, 'demo', or Admin ID");
     m_phone->setMaxLength(32);
     col->addWidget(m_phone);
 
@@ -63,6 +63,11 @@ void LoginPage::attemptLogin()
     if (Database::isAdminCredentials(idText, pw)) {
         clear();
         emit adminLoggedIn();
+        return;
+    }
+    if (Database::isDemoCredentials(idText, pw)) {
+        clear();
+        emit demoLoggedIn();
         return;
     }
 

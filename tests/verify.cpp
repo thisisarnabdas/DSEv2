@@ -310,6 +310,8 @@ void testMarketAndGuiWalk()
     }
 
     CHECK(w.findChild<QPushButton*>("themeToggleButton") == nullptr);
+    auto* demoBtn = w.findChild<QPushButton*>("demoButton");
+    CHECK(demoBtn != nullptr && demoBtn->styleSheet().isEmpty());
 
     auto* menuBar   = w.menuBar();
     auto* viewMenu  = w.findChild<QMenu*>("viewMenu");
@@ -578,6 +580,66 @@ void testDseLiveFeedParser()
     }
 }
 
+void testIsolatedDemoUser()
+{
+    CHECK(Database::isDemoCredentials("demo", "demo123"));
+    CHECK(!Database::isDemoCredentials("demo", "wrong"));
+
+    QTemporaryDir tmp;
+    CHECK(tmp.isValid());
+    const QString dbPath = tmp.filePath("demo_iso.db");
+
+    Database db;
+    QString err;
+    CHECK(db.open(dbPath, &err));
+
+    // Create one real user so we can verify real data & SQLite rows stay untouched
+    CHECK(db.registerUser("Real User", "123456789012", "01711111111", "pw", 500000, &err));
+    const auto realUid = db.login("01711111111", "pw");
+    CHECK(realUid.has_value());
+    CHECK(db.setUserStatus(*realUid, "approved", &err));
+    CHECK(db.buy(*realUid, 1, 1, &err) == Database::TradeResult::Ok); // 500000 - 105000 = 395000
+    const Money::Paisa realBalBefore = db.walletBalance(*realUid).value_or(-1);
+    const qint64 realSharesBefore    = db.sharesOwned(*realUid, 1);
+
+    // Demo user is always approved, hidden from admin list, and starts with sandbox holdings
+    CHECK(db.isUserApproved(Database::kDemoUserId));
+    CHECK(db.userStatus(Database::kDemoUserId) == "approved");
+    CHECK(!db.setUserStatus(Database::kDemoUserId, "rejected", &err));
+    CHECK(db.users().size() == 1);
+    CHECK(db.users()[0].id == *realUid);
+
+    CHECK(db.walletBalance(Database::kDemoUserId) == 25000000);
+    CHECK(db.holdings(Database::kDemoUserId).size() == 4);
+    CHECK(db.sharesOwned(Database::kDemoUserId, 1) == 25);
+
+    // Demo user can add funds, buy, and sell just like an approved customer
+    CHECK(db.addFunds(Database::kDemoUserId, 100000, &err));
+    CHECK(db.walletBalance(Database::kDemoUserId) == 25100000);
+    CHECK(db.buy(Database::kDemoUserId, 1, 5, &err) == Database::TradeResult::Ok);
+    CHECK(db.sharesOwned(Database::kDemoUserId, 1) == 30);
+    CHECK(db.sell(Database::kDemoUserId, 1, 10, &err) == Database::TradeResult::Ok);
+    CHECK(db.sharesOwned(Database::kDemoUserId, 1) == 20);
+    CHECK(db.buy(Database::kDemoUserId, 1, 100000, &err) == Database::TradeResult::InsufficientFunds);
+    CHECK(db.sell(Database::kDemoUserId, 1, 1000, &err) == Database::TradeResult::InsufficientShares);
+
+    // Real user and admin table remain completely unaffected
+    CHECK(db.walletBalance(*realUid) == realBalBefore);
+    CHECK(db.sharesOwned(*realUid, 1) == realSharesBefore);
+    CHECK(db.users().size() == 1);
+
+    // Reopening from disk proves demo actions never persisted to SQLite
+    db.close();
+    Database reopened;
+    CHECK(reopened.open(dbPath, &err));
+    CHECK(reopened.users().size() == 1);
+    CHECK(reopened.walletBalance(*realUid) == realBalBefore);
+    CHECK(reopened.sharesOwned(*realUid, 1) == realSharesBefore);
+    CHECK(reopened.walletBalance(Database::kDemoUserId) == 25000000);
+    CHECK(reopened.sharesOwned(Database::kDemoUserId, 1) == 25);
+    reopened.close();
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -589,6 +651,7 @@ int main(int argc, char* argv[])
     testCardValidator();
     testDseLiveFeedParser();
     testFreshDatabaseAndAdminFlow();
+    testIsolatedDemoUser();
     testLegacyDatabase();
     testMarketAndGuiWalk();
     testConcurrentStress();

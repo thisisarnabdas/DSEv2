@@ -20,6 +20,8 @@ A native **C++17 / Qt 6 Widgets** desktop trading simulator (**DSEv2**) for the 
   - **Portfolio Allocation Donut Chart** (`QPieSeries`) showing live holdings breakdown.
   - **Live Volume Bar Chart** (`QBarSeries`) across all **12 listed DSE companies** in the Admin Market tab.
   - **GSL Analytics**: Geometric Brownian Motion (`gsl_ran_gaussian` / `gsl_rng_mt19937`), volatility $\sigma$ (`gsl_stats_sd`), SMA-5 (`gsl_stats_mean`), linear trend slope (`gsl_fit_linear`), and max drawdown %.
+- **One-Click Isolated Demo Sandbox (`Try Demo Account`)**:
+  - Instant showcase login (`demo` / `demo123`) with a pre-funded approved account and starter portfolio — all deposits, buys, and sells stay isolated in memory without affecting real users, shares, or the Admin Panel.
 - **Admin Review & Approval Workflow**:
   - New user registrations start in `pending` status with an *"Application successful and under review"* confirmation.
   - Wallet deposits and buy/sell trades are disabled at both the UI and database layers until an administrator manually inspects and approves the application.
@@ -145,6 +147,8 @@ open build/DSEv2.app
 
 ## 🧪 Demo Testing Credentials
 
+- **Isolated Demo Sandbox (One-Click or Login):**
+  - Click **Try Demo Account** on the landing screen, or log in with **`demo`** / **`demo123`** *(approved in-memory sandbox; changes never affect real users, shares, or SQLite)*.
 - **Admin Panel Login:**
   - **Admin ID:** `admin`
   - **Password:** `admin123`
