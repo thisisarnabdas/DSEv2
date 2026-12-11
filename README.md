@@ -1,49 +1,60 @@
-# 📈 DSEv2 — Dhaka Stock Exchange (Qt 6 C++17 Desktop App)
+<div align="center">
 
-[![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?style=for-the-badge&logo=cplusplus)](https://isocpp.org/)
-[![Qt 6](https://img.shields.io/badge/Qt-6.5%2B%20Widgets%20%26%20Charts-41CD52?style=for-the-badge&logo=qt)](https://www.qt.io/)
-[![GNU GSL](https://img.shields.io/badge/GNU%20GSL-2.x-blue?style=for-the-badge)](https://www.gnu.org/software/gsl/)
-[![SQLite3](https://img.shields.io/badge/SQLite-3-003B57?style=for-the-badge&logo=sqlite)](https://www.sqlite.org/)
-[![CMake](https://img.shields.io/badge/CMake-3.21%2B-064F8C?style=for-the-badge&logo=cmake)](https://cmake.org/)
-[![License: GPLv3](https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge)](LICENSE)
+# 📈 DSEv2 — Dhaka Stock Exchange Simulator
 
-A native **C++17 / Qt 6 Widgets** desktop trading simulator (**DSEv2**) for the **Dhaka Stock Exchange (DSE)**, featuring live Geometric Brownian Motion OHLC candlestick charts, GNU Scientific Library (GSL) quantitative analytics, a concurrent SQLite3 storage engine, Luhn credit card verification, and an admin approval workflow.
+### *Explore real Dhaka Stock Exchange prices, practice buying & selling shares, and track your portfolio — risk-free.*
 
----
+[![Live DSE Prices](https://img.shields.io/badge/Live%20Prices-DSE%20Market%20Feed-00C853?style=for-the-badge)](https://www.dsebd.org/)
+[![Practice Trading](https://img.shields.io/badge/Practice%20Trading-100%25%20Risk%20Free-FF6D00?style=for-the-badge)](#-quick-start--try-it-out)
+[![Light & Dark Mode](https://img.shields.io/badge/Themes-Light%20%E2%80%A2%20Dark%20%E2%80%A2%20Auto-8E24AA?style=for-the-badge)](#-what-you-can-do)
+[![Platforms](https://img.shields.io/badge/Desktop-Windows%20%E2%80%A2%20Linux%20%E2%80%A2%20macOS-0288D1?style=for-the-badge)](#-building-from-source)
+[![License: GPLv3](https://img.shields.io/badge/License-GPLv3-1E88E5?style=for-the-badge)](LICENSE)
 
-## ✨ Features
-
-- **100% Native Qt Widgets UI** — Pure `QWidget` / `Fusion` palette rendering (no QML, no HTML, no QSS stylesheets) with a native menu bar (**View → Theme: Light / Dark / Automatic** following the OS theme, and **Help → About / Report a Bug / View Repository / License**).
-- **Live DSE Market Feed & Simulation (`Qt6::Network` + `Qt6::Charts` + `GNU GSL`)**:
-  - **Live Dhaka Stock Exchange (`dsebd.org`) Feed** via native `Qt6::Network` (`QNetworkAccessManager`, zero API key): fetches real-time quotes (`LTP`, `% change`, `delta`) across all **12 listed DSE companies**, plus real daily OHLC candles, volume, market cap, P/E, and dividend yield per company — with automatic offline fallback and a **View → Market Data** toggle (`Live DSE` / `Simulated (GSL)` / `Refresh (F5)`).
-  - Real-time **OHLC Candlestick Chart** (`QCandlestickSeries`) with a **5-period SMA** (`QLineSeries`) overlay and horizontal rubber-band zoom (double-click or right-click to reset).
-  - **Portfolio Allocation Donut Chart** (`QPieSeries`) showing live holdings breakdown.
-  - **Live Volume Bar Chart** (`QBarSeries`) across all **12 listed DSE companies** in the Admin Market tab.
-  - **GSL Analytics**: Geometric Brownian Motion (`gsl_ran_gaussian` / `gsl_rng_mt19937`), volatility $\sigma$ (`gsl_stats_sd`), SMA-5 (`gsl_stats_mean`), linear trend slope (`gsl_fit_linear`), and max drawdown %.
-- **One-Click Isolated Demo Sandbox (`Try Demo Account`)**:
-  - Instant showcase login (`demo` / `demo123`) with a pre-funded approved account and starter portfolio — all deposits, buys, and sells stay isolated in memory without affecting real users, shares, or the Admin Panel.
-- **Admin Review & Approval Workflow**:
-  - New user registrations start in `pending` status with an *"Application successful and under review"* confirmation.
-  - Wallet deposits and buy/sell trades are disabled at both the UI and database layers until an administrator manually inspects and approves the application.
-- **Luhn Credit Card Verification**:
-  - ISO/IEC 7812 Luhn (Mod-10) validation with brand detection (`Visa`, `Mastercard`, `Amex`, `Discover`) during sign-up and wallet top-ups.
-- **Fast Concurrent SQLite3 Engine (`FastDb`)**:
-  - Integer `qint64` paisa arithmetic (`1 Taka = 100 Paisa`) in `Money.h` to prevent floating-point drift.
-  - O(1) in-memory cache guarded by `std::shared_mutex` backed by WAL-mode `SQLite3` (`BEGIN IMMEDIATE` transactions) — compatible with legacy `stock_market.db` files.
-- **Cross-Platform & Wayland-Ready**:
-  - Proper `desktopFileName` (`bd.dsev2.app`), `QStackedWidget` navigation, transient parent dialogs, and DPR-aware image scaling for Linux (Wayland/X11), Windows, and macOS.
+</div>
 
 ---
 
-## 🛠️ Tech Stack & Component Licenses
+Welcome to **DSEv2**! 🎉 Whether you are curious about how the Bangladeshi stock market moves or want a safe place to practice trading without spending real taka, **DSEv2** gives you a clean, fast desktop app with real Dhaka Stock Exchange quotes, interactive charts, a practice wallet, and a built-in admin review panel.
 
-| Component | Purpose | License |
+> [!TIP]
+> **Want to explore in 2 seconds?** Click the **Try Demo Account** button right on the welcome screen! You'll get an instant practice account with play money and starter shares — and nothing you do touches real user data.
+
+---
+
+## 🌈 What You Can Do
+
+| | Feature | What It Does for You |
 |---|---|---|
-| **C++17 / STL** | Core application & concurrency (`std::shared_mutex`) | — |
-| **Qt 6 Widgets / Core / Gui** | Native cross-platform UI | LGPLv3 |
-| **Qt 6 Charts** | Candlestick, SMA, Donut & Bar charts | **GPLv3** |
-| **GNU Scientific Library (GSL)** | GBM simulation & statistical analytics | **GPLv3+** |
-| **SQLite3** | Embedded ACID relational storage | Public Domain |
+| 📡 | **Live DSE Prices** | See real-time stock prices and daily changes for **12 popular Bangladeshi companies** straight from `dsebd.org`, or switch to **Offline Practice Mode** anytime from **View → Market Data**. |
+| 🎮 | **One-Click Demo Sandbox** | Jump straight in with **Try Demo Account** (`demo` / `demo123`). Buy, sell, and add play funds freely without affecting any real accounts or the Admin Panel. |
+| 📊 | **Interactive Price & Donut Charts** | Watch each company's price chart (drag to zoom, double-click or right-click to reset) and view your portfolio split across companies in a colorful allocation chart with hover details. |
+| 💳 | **Practice Wallet & Card Check** | Add funds to your practice wallet anytime — built-in card number verification catches typos and recognizes **Visa**, **Mastercard**, **Amex**, and **Discover** test cards. |
+| 🛡️ | **Admin Approval Workflow** | New sign-ups wait for approval in the **Admin Panel** before trading unlocks, so you can try both the investor experience and the admin review flow. |
+| 🌗 | **Light, Dark & Auto Themes** | Pick **Light**, **Dark**, or **Automatic** (matches your computer's theme) right from the **View → Theme** menu at the top. |
+| 💻 | **Runs Anywhere** | Smooth native desktop app built for **Windows**, **Linux**, and **macOS**. |
+
+---
+
+## 🚀 Quick Start — Try It Out!
+
+Ready to take **DSEv2** for a spin? Use any of these built-in accounts and sample details:
+
+| Role | How to Log In | What It's For |
+|---|---|---|
+| 🎮 **Demo Investor** | Click **Try Demo Account** *(or use `demo` / `demo123`)* | Instant pre-approved showcase account with starter shares & play balance. Completely isolated! |
+| 🛡️ **Admin Panel** | Log in with `admin` / `admin123` | Review pending sign-ups, approve/reject new investors, and view overall market activity. |
+| 📝 **New Sign-Up** | Fill out the **Sign-Up** page | Try registering a new investor account using the sample details below, then approve it from the Admin Panel! |
+
+**Sample Sign-Up Details:**
+- 🪪 **NID Number:** Any 12 digits *(example: `123456789012`)*
+- 📱 **Phone Number:** Any 11-digit Bangladeshi number starting with `01` *(example: `01711111111`)*
+- 💳 **Test Card Numbers:**
+  - **Visa:** `4532 0151 1283 0366`
+  - **Mastercard:** `5500 0000 0000 0004`
+  - **Amex:** `3782 822463 10005`
+
+> [!NOTE]
+> Your saved accounts, wallets, and shares are stored automatically on your own computer (next to the app if a `stock_market.db` file already exists there, or in your system's user app data folder).
 
 ---
 
@@ -145,36 +156,26 @@ open build/DSEv2.app
 
 ---
 
-## 🧪 Demo Testing Credentials
-
-- **Isolated Demo Sandbox (One-Click or Login):**
-  - Click **Try Demo Account** on the landing screen, or log in with **`demo`** / **`demo123`** *(approved in-memory sandbox; changes never affect real users, shares, or SQLite)*.
-- **Admin Panel Login:**
-  - **Admin ID:** `admin`
-  - **Password:** `admin123`
-- **Sample Sign-Up Inputs:**
-  - **NID:** 12 digits (e.g. `123456789012`)
-  - **Phone:** 11 digits starting with `01` (e.g. `01711111111`)
-  - **Valid Luhn Test Cards:** `4532 0151 1283 0366` (Visa), `5500 0000 0000 0004` (Mastercard), `3782 822463 10005` (Amex)
-
-**Database Location:** On startup, `DSEv2` uses `stock_market.db` next to the executable if present; otherwise it creates one in the per-user `AppDataLocation` (e.g. `%APPDATA%\DSEv2\DSEv2\` on Windows or `~/.local/share/DSEv2/DSEv2/` on Linux).
-
----
-
 ## 🤝 Contributing
 
-Contributions, issues, and feature requests are welcome! Feel free to open a Pull Request.
+Ideas, bug reports, and pull requests are always welcome! Feel free to open an issue or send a PR if you'd like to make **DSEv2** even better.
 
 ---
 
 ## 📄 License
 
-This project is licensed under the **GNU General Public License v3.0 (GPLv3)** — see the [LICENSE](LICENSE) file for the full license text.
+**DSEv2** is free and open-source software licensed under the **GNU General Public License v3.0 (GPLv3)** — see the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 📞 Contact
+## 💌 Contact & Links
 
-**Arnab Das** — `arnab.das@g.bracu.ac.bd`
-Repository: https://github.com/thisisarnabdas/DSEv2
-Original Python Project (v1): https://github.com/thisisarnabdas/CSE370
+<div align="center">
+
+Created by **Arnab Das** — `arnab.das@g.bracu.ac.bd`
+
+[![GitHub Repo](https://img.shields.io/badge/GitHub-DSEv2-181717?style=for-the-badge&logo=github)](https://github.com/thisisarnabdas/DSEv2)
+[![Report a Bug](https://img.shields.io/badge/Issues-Report%20a%20Bug-E53935?style=for-the-badge&logo=github)](https://github.com/thisisarnabdas/DSEv2/issues)
+[![Original v1](https://img.shields.io/badge/Original%20Python%20App-CSE370-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://github.com/thisisarnabdas/CSE370)
+
+</div>
