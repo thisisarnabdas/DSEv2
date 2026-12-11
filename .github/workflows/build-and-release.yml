@@ -1,0 +1,142 @@
+name: Build & Package (Linux AppImage & Windows Setup)
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version label (optional, e.g. 2.0.0)"
+        required: false
+        type: string
+      create_release:
+        description: "Publish a GitHub Release with the built packages"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  linux-appimage:
+    name: "Linux AnyLinux AppImage (${{ matrix.arch }})"
+    runs-on: ${{ matrix.runs-on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runs-on: ubuntu-24.04, arch: x86_64 }
+          - { runs-on: ubuntu-24.04-arm, arch: aarch64 }
+    container: ghcr.io/pkgforge-dev/archlinux:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup AnyLinux AppImage tools
+        uses: pkgforge-dev/anylinux-setup-action@v7
+
+      - name: Build, test & package AnyLinux AppImage
+        shell: sh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if [ -n "$INPUT_VERSION" ]; then
+            VERSION="$INPUT_VERSION"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            SHORT_SHA=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
+            VERSION="2.0.0-$SHORT_SHA"
+          fi
+          export VERSION
+          /bin/sh ./packaging/linux/build-appimage.sh
+
+      - name: Upload Linux AppImage artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: DSEv2-linux-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+
+  windows-setup:
+    name: "Windows x86_64 Setup Installer"
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build, test & create Windows Setup installer
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if (-not [string]::IsNullOrWhiteSpace($env:INPUT_VERSION)) {
+            $ver = $env:INPUT_VERSION.Trim()
+          } elseif ($env:GITHUB_REF_TYPE -eq "tag") {
+            $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            $ver = "2.0.0-" + $env:GITHUB_SHA.Substring(0, 7)
+          }
+          & ./packaging/windows/build-installer.ps1 -Version $ver
+
+      - name: Upload Windows Setup artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: DSEv2-windows-x86_64
+          path: dist-installer/
+          if-no-files-found: error
+
+  release:
+    name: "Publish GitHub Release"
+    needs: [linux-appimage, windows-setup]
+    if: ${{ !cancelled() && needs.linux-appimage.result == 'success' && needs.windows-setup.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || inputs.create_release == true) }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download built artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: DSEv2-*
+          merge-multiple: true
+          path: release-assets
+
+      - name: Generate checksums & publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            TAG="$GITHUB_REF_NAME"
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            TAG="v${INPUT_VERSION#v}"
+          else
+            TAG="v2.0.0-${GITHUB_SHA:0:7}"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber *
+          else
+            gh release create "$TAG" --title "DSEv2 $TAG" --generate-notes *
+          fi

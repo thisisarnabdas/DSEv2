@@ -1,6 +1,8 @@
 # Build & deployment artifacts
 build/
 dist/
+dist-installer/
+AppDir/
 cmake-build-*/
 CMakeUserPresets.json
 

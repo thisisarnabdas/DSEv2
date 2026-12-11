@@ -41,10 +41,13 @@ qt_add_executable(DSEv2
 
 target_link_libraries(DSEv2 PRIVATE Qt6::Widgets Qt6::Charts Qt6::Network SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
 
-# GUI subsystem on Windows / app bundle on macOS. Console stays on for the banner
-# via WIN32_EXECUTABLE OFF; flip to ON for a release build without a console.
+option(DSEV2_HIDE_CONSOLE "Hide Windows console window (GUI subsystem)" OFF)
+option(DSEV2_DEPLOY_QT_RUNTIME "Run Qt runtime deployment during install" ON)
+
+# GUI subsystem on Windows when DSEV2_HIDE_CONSOLE=ON / app bundle on macOS.
+# Console stays on by default for the banner via DSEV2_HIDE_CONSOLE=OFF.
 set_target_properties(DSEv2 PROPERTIES
-    WIN32_EXECUTABLE OFF
+    WIN32_EXECUTABLE ${DSEV2_HIDE_CONSOLE}
     MACOSX_BUNDLE ON
     MACOSX_BUNDLE_GUI_IDENTIFIER "bd.dsev2.app"
 )
@@ -65,9 +68,11 @@ if(UNIX AND NOT APPLE)
     )
 endif()
 
-# Deploy Qt runtime next to the binary (Qt 6.3+).
-qt_generate_deploy_app_script(TARGET DSEv2 OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)
-install(SCRIPT ${deploy_script})
+if(DSEV2_DEPLOY_QT_RUNTIME)
+    # Deploy Qt runtime next to the binary (Qt 6.3+).
+    qt_generate_deploy_app_script(TARGET DSEv2 OUTPUT_SCRIPT deploy_script NO_UNSUPPORTED_PLATFORM_ERROR)
+    install(SCRIPT ${deploy_script})
+endif()
 
 option(DSEV2_BUILD_TESTS "Build automated tests" ON)
 if(DSEV2_BUILD_TESTS)

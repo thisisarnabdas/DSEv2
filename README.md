@@ -58,10 +58,30 @@ Ready to take **DSEv2** for a spin? Use any of these built-in accounts and sampl
 
 ---
 
+## 📥 Ready-to-Run Downloads
+
+Want to skip compiling and jump straight in? Automated builds run on **GitHub Actions**:
+
+- 🐧 **Linux (Any Distro, x86_64 & ARM64):** Portable **AnyLinux AppImage** — download, `chmod +x *.AppImage`, and double-click or run it directly (works on Wayland, X11, and even very old or musl distros with zero extra setup).
+- 🪟 **Windows (64-bit):** **Windows Setup Installer (`*-setup.exe`)** and a **Portable Zip** bundle.
+
+Check the [**Actions**](https://github.com/thisisarnabdas/DSEv2/actions) or [**Releases**](https://github.com/thisisarnabdas/DSEv2/releases) tab!
+
+---
+
 ## 📁 Project Structure
 
 ```text
 DSEv2/
+├── .github/
+│   └── workflows/
+│       └── build-and-release.yml  # CI build for AnyLinux AppImage & Windows Setup
+├── packaging/
+│   ├── linux/
+│   │   └── build-appimage.sh      # AnyLinux-AppImages (quick-sharun) packager
+│   └── windows/
+│       ├── DSEv2.iss              # Inno Setup 6 Windows installer script
+│       └── build-installer.ps1    # MSYS2 UCRT64 + Inno Setup packager
 ├── CMakeLists.txt           # CMake build, install & CTest configuration
 ├── resources.qrc            # Embedded image assets
 ├── bd.dsev2.app.desktop     # Linux/Wayland desktop entry
