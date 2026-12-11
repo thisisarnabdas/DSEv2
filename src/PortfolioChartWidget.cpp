@@ -230,7 +230,7 @@ void PortfolioChartWidget::setHoldings(const QVector<QPair<QString, double>>& sl
             sl->setExploded(state);
             sl->setExplodeDistanceFactor(0.07);
             if (state) {
-                m_chart->setTitle(QString("%1 — %2%").arg(ticker).arg(pct, 0, 'f', 1));
+                m_chart->setTitle(QString("%1: %2%").arg(ticker).arg(pct, 0, 'f', 1));
                 m_view->setToolTip(
                     QString("%1: %2% (৳ %3)").arg(ticker).arg(pct, 0, 'f', 1).arg(value, 0, 'f', 2));
             } else {

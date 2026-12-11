@@ -74,7 +74,7 @@ private:
 MainWindow::MainWindow(Database* db, QWidget* parent)
     : QMainWindow(parent), m_db(db)
 {
-    setWindowTitle("DSEv2 — Dhaka Stock Exchange");
+    setWindowTitle("DSEv2: Dhaka Stock Exchange");
     setWindowIcon(QIcon(":/images/logo.png"));   // ignored on Wayland; app_id/.desktop supplies it
     resize(1024, 680);
     setMinimumSize(500, 400);
@@ -241,7 +241,7 @@ void MainWindow::setupMenuBar()
     connect(licAct, &QAction::triggered, this, [this] {
         QMessageBox::information(
             this,
-            "License — GNU GPLv3",
+            "License: GNU GPLv3",
             "DSEv2 is free software licensed under the GNU General Public License v3.0 (GPLv3).\n\n"
             "You can read the full license in the LICENSE file distributed with the source code or at:\n"
             "https://github.com/thisisarnabdas/DSEv2/blob/main/LICENSE");

@@ -168,13 +168,13 @@ void DashboardPage::refresh()
     const QString status = m_db->userStatus(m_userId);
     const bool approved = (status.compare("approved", Qt::CaseInsensitive) == 0);
     if (Database::isDemoUser(m_userId)) {
-        m_statusBanner->setText("Demo Sandbox Mode — Approved showcase account (isolated; changes do not affect real data)");
+        m_statusBanner->setText("Demo Sandbox Mode: Approved showcase account (isolated; changes do not affect real data)");
     } else if (approved) {
         m_statusBanner->setText("Account Status: Approved (Trading & wallet deposits enabled)");
     } else if (status.compare("rejected", Qt::CaseInsensitive) == 0) {
-        m_statusBanner->setText("Account Status: Rejected — transactions are disabled.");
+        m_statusBanner->setText("Account Status: Rejected. Transactions are disabled.");
     } else {
-        m_statusBanner->setText("Account Status: Pending Admin Review — transactions disabled until approved.");
+        m_statusBanner->setText("Account Status: Pending Admin Review. Transactions are disabled until approved.");
     }
     m_addBtn->setEnabled(approved);
 
@@ -301,7 +301,7 @@ void DashboardPage::updateSelectedChart()
 
     m_companyQuickInfo->setText(
         QString("Sector: %1 | Cap: %2 | P/E: %3 | Div: %4% | High: ৳ %5 | Low: ৳ %6 | Vol: %7\n"
-                "GSL Analytics — σ: %8% | SMA-5: ৳ %9 | Trend: %10%11/tick | Max DD: %12%")
+                "GSL Analytics: σ: %8% | SMA-5: ৳ %9 | Trend: %10%11/tick | Max DD: %12%")
             .arg(comp->sector,
                  comp->marketCap,
                  QString::number(comp->peRatio, 'f', 1),

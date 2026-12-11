@@ -328,7 +328,7 @@ void MarketSimulator::onCompanyDetailReady(int companyId, const LiveCompanyDetai
 void MarketSimulator::onFeedError(const QString& message)
 {
     if (m_source != DataSource::LiveDse) return;
-    setStatusText(QString("Live DSE (offline — %1)").arg(message));
+    setStatusText(QString("Live DSE (offline: %1)").arg(message));
 }
 
 void MarketSimulator::tick()
