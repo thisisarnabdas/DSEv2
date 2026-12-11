@@ -37,6 +37,10 @@ AdminPage::AdminPage(Database* db, MarketSimulator* market, QWidget* parent)
     topBar->addWidget(m_countsLabel);
     topBar->addStretch(1);
 
+    m_feedStatus = new QLabel(m_market ? m_market->feedStatusText() : QString(), this);
+    topBar->addWidget(m_feedStatus);
+    topBar->addSpacing(8);
+
     auto* refreshBtn = new QPushButton("Refresh", this);
     auto* logoutBtn = new QPushButton("Logout", this);
     topBar->addWidget(refreshBtn);
@@ -131,6 +135,7 @@ AdminPage::AdminPage(Database* db, MarketSimulator* market, QWidget* parent)
     connect(m_rejectBtn,  &QPushButton::clicked, this, [this] { setSelectedUserStatus("rejected"); });
     if (m_market) {
         connect(m_market, &MarketSimulator::pricesUpdated, this, &AdminPage::updateCompaniesTable);
+        connect(m_market, &MarketSimulator::statusChanged, m_feedStatus, &QLabel::setText);
     }
 }
 

@@ -1,5 +1,7 @@
 #include "MarketSimulator.h"
 #include "Database.h"
+#include "DseLiveFeed.h"
+#include <QDateTime>
 #include <QPair>
 #include <QRandomGenerator>
 #include <QTimer>
@@ -16,6 +18,8 @@ constexpr int kInitialCandles = 30;
 constexpr int kMaxCandles     = 35;
 constexpr Money::Paisa kMinPricePaisa = 100; // ৳ 1.00
 constexpr double kStepSigma = 0.0085;        // ~0.85% per micro-step (4 steps/candle)
+constexpr int kLivePollIntervalMs = 60000;
+constexpr qint64 kDetailCacheTtlMs = 5 * 60 * 1000;
 
 Money::Paisa gbmStep(gsl_rng* rng, Money::Paisa price)
 {
@@ -28,11 +32,18 @@ Money::Paisa gbmStep(gsl_rng* rng, Money::Paisa price)
 } // namespace
 
 MarketSimulator::MarketSimulator(Database* db, QObject* parent)
-    : QObject(parent), m_db(db), m_timer(new QTimer(this)),
+    : QObject(parent), m_db(db),
+      m_timer(new QTimer(this)),
+      m_liveTimer(new QTimer(this)),
+      m_feed(new DseLiveFeed(this)),
       m_rng(gsl_rng_alloc(gsl_rng_mt19937))
 {
     gsl_rng_set(m_rng, static_cast<unsigned long>(QRandomGenerator::global()->generate64()));
     connect(m_timer, &QTimer::timeout, this, &MarketSimulator::tick);
+    connect(m_liveTimer, &QTimer::timeout, this, &MarketSimulator::refreshLiveNow);
+    connect(m_feed, &DseLiveFeed::quotesReady, this, &MarketSimulator::onQuotesReady);
+    connect(m_feed, &DseLiveFeed::companyDetailReady, this, &MarketSimulator::onCompanyDetailReady);
+    connect(m_feed, &DseLiveFeed::fetchError, this, &MarketSimulator::onFeedError);
     seedFromDatabase();
 }
 
@@ -42,6 +53,55 @@ MarketSimulator::~MarketSimulator()
         gsl_rng_free(m_rng);
         m_rng = nullptr;
     }
+}
+
+void MarketSimulator::setStatusText(const QString& text)
+{
+    if (m_statusText == text) return;
+    m_statusText = text;
+    emit statusChanged(m_statusText);
+}
+
+void MarketSimulator::setDataSource(DataSource src)
+{
+    const bool changedSource = (m_source != src);
+    m_source = src;
+
+    if (m_source == DataSource::LiveDse) {
+        m_timer->stop();
+        m_liveTimer->start(kLivePollIntervalMs);
+        refreshLiveNow();
+    } else {
+        m_liveTimer->stop();
+        m_liveChangePct.clear();
+        m_timer->start(2000);
+        setStatusText(QStringLiteral("Simulated (GSL Random Walk)"));
+    }
+
+    if (changedSource) {
+        emit dataSourceChanged(m_source);
+    }
+}
+
+void MarketSimulator::refreshLiveNow()
+{
+    if (m_source != DataSource::LiveDse) return;
+    m_detailFetchedMs.clear();
+    setStatusText(QStringLiteral("Live DSE (fetching...)"));
+    m_feed->fetchAllQuotes();
+}
+
+void MarketSimulator::requestCompanyHistory(int companyId)
+{
+    if (m_source != DataSource::LiveDse) return;
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    const qint64 last = m_detailFetchedMs.value(companyId, 0);
+    if (last > 0 && (now - last) < kDetailCacheTtlMs) return;
+
+    const auto comp = m_db->company(companyId);
+    if (!comp) return;
+    m_detailFetchedMs.insert(companyId, now);
+    m_feed->fetchCompanyDetail(companyId, DseLiveFeed::dseCodeForTicker(comp->ticker));
 }
 
 Candle MarketSimulator::makeCandle(Money::Paisa startPrice, qint64 candleVol)
@@ -162,16 +222,113 @@ void MarketSimulator::seedFromDatabase()
     }
 }
 
-void MarketSimulator::start(int intervalMs) { m_timer->start(intervalMs); }
-void MarketSimulator::stop()  { m_timer->stop(); }
+void MarketSimulator::start(int intervalMs)
+{
+    if (m_source == DataSource::LiveDse) {
+        m_liveTimer->start(kLivePollIntervalMs);
+    } else {
+        m_timer->start(intervalMs);
+    }
+}
+
+void MarketSimulator::stop()
+{
+    m_timer->stop();
+    m_liveTimer->stop();
+}
 
 MarketSeries MarketSimulator::series(int companyId) const { return m_series.value(companyId); }
 
 double MarketSimulator::changePercent(int companyId) const
 {
+    if (m_source == DataSource::LiveDse && m_liveChangePct.contains(companyId)) {
+        return m_liveChangePct.value(companyId);
+    }
     const auto it = m_series.constFind(companyId);
     if (it == m_series.constEnd() || it->openPrice <= 0) return 0.0;
     return (static_cast<double>(it->currentPrice - it->openPrice) / static_cast<double>(it->openPrice)) * 100.0;
+}
+
+void MarketSimulator::onQuotesReady(const QHash<QString, LiveQuote>& quotes)
+{
+    if (m_source != DataSource::LiveDse) return;
+    if (m_series.isEmpty()) seedFromDatabase();
+
+    QVector<QPair<int, Money::Paisa>> updates;
+    for (const Company& c : m_db->companies()) {
+        const QString code = DseLiveFeed::dseCodeForTicker(c.ticker);
+        const auto qIt = quotes.constFind(code);
+        if (qIt == quotes.constEnd()) continue;
+
+        const LiveQuote& q = qIt.value();
+        MarketSeries& s = m_series[c.id];
+        s.companyId = c.id;
+        s.currentPrice = q.price;
+        s.openPrice = std::max<Money::Paisa>(kMinPricePaisa, q.price - q.delta);
+        m_liveChangePct.insert(c.id, q.changePct);
+
+        if (!s.candles.isEmpty()) {
+            Candle& last = s.candles.last();
+            last.close = q.price;
+            last.high  = std::max({last.high, last.open, q.price});
+            last.low   = std::min({last.low > 0 ? last.low : q.price, last.open, q.price});
+            s.history.last() = q.price;
+        }
+        if (q.price > s.dayHigh) s.dayHigh = q.price;
+        if (s.dayLow <= 0 || q.price < s.dayLow) s.dayLow = q.price;
+        recomputeAnalytics(s);
+        updates.push_back({c.id, q.price});
+    }
+
+    if (!updates.isEmpty()) {
+        m_db->updateCompanyPrices(updates);
+        setStatusText(QString("Live DSE (updated %1)").arg(QDateTime::currentDateTime().toString("HH:mm:ss")));
+        emit pricesUpdated();
+    }
+}
+
+void MarketSimulator::onCompanyDetailReady(int companyId, const LiveCompanyDetail& detail)
+{
+    if (m_source != DataSource::LiveDse) return;
+    auto it = m_series.find(companyId);
+    if (it == m_series.end()) return;
+
+    MarketSeries& s = it.value();
+    if (!detail.candles.isEmpty()) {
+        s.candles = detail.candles;
+        s.history.clear();
+        s.history.reserve(s.candles.size());
+        for (const Candle& cd : s.candles) {
+            s.history.push_back(cd.close);
+        }
+        s.hasRealHistory = true;
+        if (s.currentPrice <= 0) {
+            s.currentPrice = s.candles.last().close;
+        }
+        if (s.openPrice <= 0) {
+            s.openPrice = s.candles.first().open;
+        }
+    }
+    if (detail.dayHigh > 0) s.dayHigh = detail.dayHigh;
+    if (detail.dayLow > 0)  s.dayLow  = detail.dayLow;
+    if (detail.volume > 0)  s.volume  = detail.volume;
+    recomputeAnalytics(s);
+
+    if (s.currentPrice > 0) {
+        m_db->updateCompanyPrices({{companyId, s.currentPrice}});
+    }
+    m_db->updateCompanyFundamentals(companyId, detail.marketCap, detail.peRatio, detail.dividendYield);
+
+    if (!detail.lastUpdate.isEmpty()) {
+        setStatusText(QString("Live DSE (%1)").arg(detail.lastUpdate));
+    }
+    emit pricesUpdated();
+}
+
+void MarketSimulator::onFeedError(const QString& message)
+{
+    if (m_source != DataSource::LiveDse) return;
+    setStatusText(QString("Live DSE (offline — %1)").arg(message));
 }
 
 void MarketSimulator::tick()

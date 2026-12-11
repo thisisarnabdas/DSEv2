@@ -28,6 +28,7 @@ private:
     Database*        m_db;
     MarketSimulator* m_market;
     QLabel*          m_countsLabel;
+    QLabel*          m_feedStatus;
     QComboBox*       m_filterCombo;
     QTableWidget*    m_usersTable;
     QLabel*          m_detId;

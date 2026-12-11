@@ -51,6 +51,9 @@ DashboardPage::DashboardPage(Database* db, MarketSimulator* market, QWidget* par
     m_statusBanner->setFont(sf);
     statusLay->addWidget(m_statusBanner);
     statusLay->addStretch(1);
+    m_feedStatus = new QLabel(m_market ? m_market->feedStatusText() : QString(), statusFrame);
+    m_feedStatus->setObjectName("feedStatusLabel");
+    statusLay->addWidget(m_feedStatus);
     grid->addWidget(statusFrame, 0, 0, 1, 2);
 
     // --- Wallet card (row 1, col 0)
@@ -146,6 +149,8 @@ DashboardPage::DashboardPage(Database* db, MarketSimulator* market, QWidget* par
     if (m_market) {
         connect(m_market, &MarketSimulator::pricesUpdated,
                 this, &DashboardPage::updateLivePrices);
+        connect(m_market, &MarketSimulator::statusChanged,
+                m_feedStatus, &QLabel::setText);
     }
     connect(&Theme::instance(), &Theme::changed, this, &DashboardPage::onThemeChanged);
 }
@@ -288,6 +293,9 @@ void DashboardPage::updateSelectedChart()
 
     const MarketSeries ser = m_market ? m_market->series(cid) : MarketSeries{};
     m_chart->setSeries(QString("%1 (%2)").arg(comp->name, comp->ticker), ser);
+    if (m_market) {
+        m_market->requestCompanyHistory(cid);
+    }
 
     m_companyQuickInfo->setText(
         QString("Sector: %1 | Cap: %2 | P/E: %3 | Div: %4% | High: ৳ %5 | Low: ৳ %6 | Vol: %7\n"

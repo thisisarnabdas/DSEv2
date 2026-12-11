@@ -1,6 +1,7 @@
 #pragma once
 #include <QMainWindow>
 #include "Theme.h"
+#include "MarketSimulator.h"
 
 class QAction;
 class QStackedWidget;
@@ -28,6 +29,7 @@ private slots:
 private:
     void setupMenuBar();
     void syncThemeMenu(Theme::Preference pref);
+    void syncDataSourceMenu(MarketSimulator::DataSource src);
 
     Database*        m_db;
     MarketSimulator* m_market;
@@ -42,4 +44,6 @@ private:
     QAction*         m_lightAct;
     QAction*         m_darkAct;
     QAction*         m_autoAct;
+    QAction*         m_liveAct;
+    QAction*         m_simAct;
 };

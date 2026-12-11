@@ -2,11 +2,15 @@
 #include "Money.h"
 #include <QHash>
 #include <QObject>
+#include <QString>
 #include <QVector>
 #include <gsl/gsl_rng.h>
 
 class Database;
+class DseLiveFeed;
 class QTimer;
+struct LiveQuote;
+struct LiveCompanyDetail;
 
 struct Candle {
     Money::Paisa open = 0;
@@ -29,17 +33,26 @@ struct MarketSeries {
     double                sma5 = 0.0;
     double                trendSlope = 0.0;
     double                maxDrawdownPct = 0.0;
+    bool                  hasRealHistory = false;
 };
 
 class MarketSimulator : public QObject {
     Q_OBJECT
 public:
+    enum class DataSource { LiveDse, Simulated };
+
     explicit MarketSimulator(Database* db, QObject* parent = nullptr);
     ~MarketSimulator() override;
 
+    DataSource dataSource() const { return m_source; }
+    void setDataSource(DataSource src);
+
     void start(int intervalMs = 2000);
     void stop();
+    void refreshLiveNow();
+    void requestCompanyHistory(int companyId);
 
+    QString feedStatusText() const { return m_statusText; }
     MarketSeries series(int companyId) const;
     double changePercent(int companyId) const;
 
@@ -48,14 +61,26 @@ public slots:
 
 signals:
     void pricesUpdated();
+    void dataSourceChanged(DataSource src);
+    void statusChanged(const QString& status);
 
 private:
     void seedFromDatabase();
     Candle makeCandle(Money::Paisa startPrice, qint64 candleVol);
     void recomputeAnalytics(MarketSeries& s) const;
+    void onQuotesReady(const QHash<QString, LiveQuote>& quotes);
+    void onCompanyDetailReady(int companyId, const LiveCompanyDetail& detail);
+    void onFeedError(const QString& message);
+    void setStatusText(const QString& text);
 
     Database*                m_db;
     QTimer*                  m_timer;
+    QTimer*                  m_liveTimer;
+    DseLiveFeed*             m_feed;
     gsl_rng*                 m_rng;
+    DataSource               m_source = DataSource::Simulated;
+    QString                  m_statusText = QStringLiteral("Simulated (GSL Random Walk)");
     QHash<int, MarketSeries> m_series;
+    QHash<int, double>       m_liveChangePct;
+    QHash<int, qint64>       m_detailFetchedMs;
 };

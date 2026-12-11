@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Charts)
+find_package(Qt6 6.5 REQUIRED COMPONENTS Widgets Charts Network)
 find_package(SQLite3 REQUIRED)
 find_package(GSL REQUIRED)
 
@@ -17,6 +17,7 @@ set(DSEV2_APP_SOURCES
     src/FastDb.h
     src/CardValidator.h
     src/Database.h src/Database.cpp
+    src/DseLiveFeed.h src/DseLiveFeed.cpp
     src/MarketSimulator.h src/MarketSimulator.cpp
     src/PriceChartWidget.h src/PriceChartWidget.cpp
     src/PortfolioChartWidget.h src/PortfolioChartWidget.cpp
@@ -38,7 +39,7 @@ qt_add_executable(DSEv2
     ${DSEV2_APP_SOURCES}
 )
 
-target_link_libraries(DSEv2 PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
+target_link_libraries(DSEv2 PRIVATE Qt6::Widgets Qt6::Charts Qt6::Network SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
 
 # GUI subsystem on Windows / app bundle on macOS. Console stays on for the banner
 # via WIN32_EXECUTABLE OFF; flip to ON for a release build without a console.
@@ -76,7 +77,7 @@ if(DSEV2_BUILD_TESTS)
         ${DSEV2_APP_SOURCES}
     )
     target_include_directories(dsev2_verify PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(dsev2_verify PRIVATE Qt6::Widgets Qt6::Charts SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
+    target_link_libraries(dsev2_verify PRIVATE Qt6::Widgets Qt6::Charts Qt6::Network SQLite3::SQLite3 GSL::gsl GSL::gslcblas)
     add_test(NAME dsev2_verify COMMAND dsev2_verify)
     set_tests_properties(dsev2_verify PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endif()

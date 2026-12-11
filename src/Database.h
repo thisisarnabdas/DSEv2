@@ -72,6 +72,8 @@ public:
     QVector<Company> companies() const;
     std::optional<Company> company(int companyId) const;
     bool updateCompanyPrices(const QVector<QPair<int, Money::Paisa>>& updates);
+    bool updateCompanyFundamentals(int companyId, const QString& marketCap,
+                                   double peRatio, double dividendYield);
     QVector<Holding> holdings(int userId) const;
     qint64 sharesOwned(int userId, int companyId) const;
 

@@ -37,6 +37,7 @@ private:
     MarketSimulator*        m_market;
     int                     m_userId = -1;
     QLabel*                 m_statusBanner;
+    QLabel*                 m_feedStatus;
     QLabel*                 m_balance;
     QPushButton*            m_addBtn;
     QVBoxLayout*            m_holdingsLay;

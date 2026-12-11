@@ -396,6 +396,27 @@ bool Database::updateCompanyPrices(const QVector<QPair<int, Money::Paisa>>& upda
     return true;
 }
 
+bool Database::updateCompanyFundamentals(int companyId, const QString& marketCap,
+                                         double peRatio, double dividendYield)
+{
+    std::unique_lock lock(m_rw);
+    auto it = m_companies.find(companyId);
+    if (it == m_companies.end()) return false;
+
+    const QString cap = marketCap.isEmpty() ? it->second.marketCap : marketCap;
+    const double pe   = peRatio > 0.0 ? peRatio : it->second.peRatio;
+    const double div  = dividendYield > 0.0 ? dividendYield : it->second.dividendYield;
+
+    if (!m_sql.run("UPDATE companies SET market_cap = ?, pe_ratio = ?, dividend_yield = ? WHERE company_id = ?",
+                   nullptr, cap, pe, div, companyId)) {
+        return false;
+    }
+    it->second.marketCap = cap;
+    it->second.peRatio = pe;
+    it->second.dividendYield = div;
+    return true;
+}
+
 QVector<Holding> Database::holdings(int userId) const
 {
     std::shared_lock lock(m_rw);

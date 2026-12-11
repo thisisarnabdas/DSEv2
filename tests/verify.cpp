@@ -1,6 +1,7 @@
 #include "Money.h"
 #include "CardValidator.h"
 #include "Database.h"
+#include "DseLiveFeed.h"
 #include "MarketSimulator.h"
 #include "PriceChartWidget.h"
 #include "PortfolioChartWidget.h"
@@ -263,9 +264,23 @@ void testMarketAndGuiWalk()
     w.show();
     QApplication::processEvents();
 
+    auto* dataMenu    = w.findChild<QMenu*>("marketDataMenu");
+    auto* liveAct     = w.findChild<QAction*>("marketLiveAction");
+    auto* simAct      = w.findChild<QAction*>("marketSimAction");
+    auto* refreshAct  = w.findChild<QAction*>("marketRefreshAction");
+    CHECK(dataMenu != nullptr && liveAct != nullptr && simAct != nullptr && refreshAct != nullptr);
+
     auto* sim = w.findChild<MarketSimulator*>();
     CHECK(sim != nullptr);
-    if (sim) {
+    if (sim && simAct && liveAct) {
+        CHECK(sim->dataSource() == MarketSimulator::DataSource::LiveDse);
+        CHECK(liveAct->isChecked() && !simAct->isChecked());
+        // Switch to deterministic Simulated mode for unit assertions
+        simAct->trigger();
+        QApplication::processEvents();
+        CHECK(sim->dataSource() == MarketSimulator::DataSource::Simulated);
+        CHECK(!liveAct->isChecked() && simAct->isChecked());
+
         const auto before = sim->series(1);
         CHECK(before.history.size() == 30);
         CHECK(before.candles.size() == 30);
@@ -524,6 +539,45 @@ void testConcurrentStress()
     reloaded.close();
 }
 
+void testDseLiveFeedParser()
+{
+    CHECK(DseLiveFeed::dseCodeForTicker("WALTON") == "WALTONHIL");
+    CHECK(DseLiveFeed::dseCodeForTicker("DBBL") == "DUTCHBANGL");
+    CHECK(DseLiveFeed::dseCodeForTicker("LANKABANGLA") == "LANKABAFIN");
+    CHECK(DseLiveFeed::dseCodeForTicker("MARICO") == "MARICO");
+
+    const QByteArray quotesPayload =
+        R"([{\"code\":\"WALTONHIL\",\"price\":\"319.90\",\"change\":0.4711,\"delta\":1.5},)"
+        R"({\"code\":\"MARICO\",\"price\":\"2,542.80\",\"change\":-0.12,\"delta\":-3.1}])";
+    const auto quotes = DseLiveFeed::parseTickerQuotes(quotesPayload);
+    CHECK(quotes.size() == 2);
+    CHECK(quotes.value("WALTONHIL").price == 31990);
+    CHECK(quotes.value("WALTONHIL").delta == 150);
+    CHECK(quotes.value("MARICO").price == 254280);
+    CHECK(quotes.value("MARICO").delta == -310);
+
+    const QByteArray detailPayload =
+        R"({\"high\":322.5,\"low\":318,\"volume\":36282,\"trades\":584,\"marketCap\":116707384809.6,)"
+        R"(\"pe\":9.48,\"dividendYield\":4.49,\"marketLastUpdate\":\"2026-12-10 14:29:59\",)"
+        R"(\"series\":[{\"t\":\"13 Nov\",\"date\":\"2025-11-13\",\"price\":363.7,\"open\":370.9,\"high\":372.9,\"low\":360.1,\"trades\":871,\"volume\":33011},)"
+        R"({\"t\":\"16 Nov\",\"date\":\"2025-11-16\",\"price\":367.2,\"open\":373.4,\"high\":375.0,\"low\":366.0,\"trades\":725,\"volume\":25062}]})";
+    const auto detail = DseLiveFeed::parseCompanyDetail("WALTONHIL", detailPayload);
+    CHECK(detail.has_value());
+    if (detail) {
+        CHECK(detail->dayHigh == 32250);
+        CHECK(detail->dayLow == 31800);
+        CHECK(detail->volume == 36282);
+        CHECK(detail->marketCap == "BDT 116.7B");
+        CHECK(detail->peRatio > 9.4 && detail->peRatio < 9.6);
+        CHECK(detail->dividendYield > 4.4 && detail->dividendYield < 4.6);
+        CHECK(detail->lastUpdate == "2026-12-10 14:29:59");
+        CHECK(detail->candles.size() == 2);
+        CHECK(detail->candles[0].open == 37090);
+        CHECK(detail->candles[0].close == 36370);
+        CHECK(detail->candles[1].close == 36720);
+    }
+}
+
 } // namespace
 
 int main(int argc, char* argv[])
@@ -533,6 +587,7 @@ int main(int argc, char* argv[])
     testResources();
     testMoney();
     testCardValidator();
+    testDseLiveFeedParser();
     testFreshDatabaseAndAdminFlow();
     testLegacyDatabase();
     testMarketAndGuiWalk();

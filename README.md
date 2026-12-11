@@ -14,7 +14,8 @@ A native **C++17 / Qt 6 Widgets** desktop trading simulator (**DSEv2**) for the 
 ## ✨ Features
 
 - **100% Native Qt Widgets UI** — Pure `QWidget` / `Fusion` palette rendering (no QML, no HTML, no QSS stylesheets) with a native menu bar (**View → Theme: Light / Dark / Automatic** following the OS theme, and **Help → About / Report a Bug / View Repository / License**).
-- **Live Random Market Simulation & Charts (`Qt6::Charts` + `GNU GSL`)**:
+- **Live DSE Market Feed & Simulation (`Qt6::Network` + `Qt6::Charts` + `GNU GSL`)**:
+  - **Live Dhaka Stock Exchange (`dsebd.org`) Feed** via native `Qt6::Network` (`QNetworkAccessManager`, zero API key): fetches real-time quotes (`LTP`, `% change`, `delta`) across all **12 listed DSE companies**, plus real daily OHLC candles, volume, market cap, P/E, and dividend yield per company — with automatic offline fallback and a **View → Market Data** toggle (`Live DSE` / `Simulated (GSL)` / `Refresh (F5)`).
   - Real-time **OHLC Candlestick Chart** (`QCandlestickSeries`) with a **5-period SMA** (`QLineSeries`) overlay and horizontal rubber-band zoom (double-click or right-click to reset).
   - **Portfolio Allocation Donut Chart** (`QPieSeries`) showing live holdings breakdown.
   - **Live Volume Bar Chart** (`QBarSeries`) across all **12 listed DSE companies** in the Admin Market tab.
@@ -59,7 +60,8 @@ DSEv2/
 │   ├── CardValidator.h      # Luhn (Mod-10) credit card validator & masker
 │   ├── FastDb.h             # Lightweight RAII C++17 SQLite3 wrapper
 │   ├── Database.h/.cpp      # Thread-safe in-memory + SQLite3 CRUD & schema migration
-│   ├── MarketSimulator.h/.cpp # GNU GSL GBM price ticks & technical analytics
+│   ├── DseLiveFeed.h/.cpp   # Native Qt6::Network live dsebd.org quote & OHLC parser
+│   ├── MarketSimulator.h/.cpp # Live DSE / GNU GSL GBM price ticks & technical analytics
 │   ├── PriceChartWidget.h/.cpp    # Qt6 Charts OHLC candlestick + SMA-5 widget
 │   ├── PortfolioChartWidget.h/.cpp# Qt6 Charts portfolio allocation donut widget
 │   ├── MarketBarChartWidget.h/.cpp# Qt6 Charts volume bar chart widget

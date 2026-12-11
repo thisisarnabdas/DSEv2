@@ -117,6 +117,7 @@ CompanyDialog::CompanyDialog(Database* db, MarketSimulator* market,
     connect(m_sellBtn, &QPushButton::clicked, this, &CompanyDialog::sell);
     if (m_market) {
         connect(m_market, &MarketSimulator::pricesUpdated, this, &CompanyDialog::reloadData);
+        m_market->requestCompanyHistory(m_companyId);
     }
 
     reloadData();

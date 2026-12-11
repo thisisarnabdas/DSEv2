@@ -4,12 +4,12 @@
 #include "SignupPage.h"
 #include "DashboardPage.h"
 #include "AdminPage.h"
-#include "MarketSimulator.h"
 #include <QAction>
 #include <QActionGroup>
 #include <QDesktopServices>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QKeySequence>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
@@ -79,7 +79,7 @@ MainWindow::MainWindow(Database* db, QWidget* parent)
     setMinimumSize(500, 400);
 
     m_market = new MarketSimulator(m_db, this);
-    m_market->start(2000);
+    m_market->setDataSource(MarketSimulator::DataSource::LiveDse);
 
     setupMenuBar();
 
@@ -163,6 +163,44 @@ void MainWindow::setupMenuBar()
     connect(&Theme::instance(), &Theme::preferenceChanged, this, &MainWindow::syncThemeMenu);
     syncThemeMenu(Theme::instance().preference());
 
+    auto* dataMenu = viewMenu->addMenu("&Market Data");
+    dataMenu->setObjectName("marketDataMenu");
+
+    auto* dataGroup = new QActionGroup(dataMenu);
+    dataGroup->setExclusive(true);
+
+    m_liveAct = dataMenu->addAction("&Live DSE (dsebd.org)");
+    m_liveAct->setObjectName("marketLiveAction");
+    m_liveAct->setCheckable(true);
+    dataGroup->addAction(m_liveAct);
+
+    m_simAct = dataMenu->addAction("&Simulated (GSL)");
+    m_simAct->setObjectName("marketSimAction");
+    m_simAct->setCheckable(true);
+    dataGroup->addAction(m_simAct);
+
+    dataMenu->addSeparator();
+
+    auto* refreshAct = dataMenu->addAction("&Refresh Live DSE Now");
+    refreshAct->setObjectName("marketRefreshAction");
+    refreshAct->setShortcut(QKeySequence::Refresh);
+
+    connect(m_liveAct, &QAction::triggered, this, [this] {
+        m_market->setDataSource(MarketSimulator::DataSource::LiveDse);
+    });
+    connect(m_simAct, &QAction::triggered, this, [this] {
+        m_market->setDataSource(MarketSimulator::DataSource::Simulated);
+    });
+    connect(refreshAct, &QAction::triggered, this, [this] {
+        if (m_market->dataSource() != MarketSimulator::DataSource::LiveDse) {
+            m_market->setDataSource(MarketSimulator::DataSource::LiveDse);
+        } else {
+            m_market->refreshLiveNow();
+        }
+    });
+    connect(m_market, &MarketSimulator::dataSourceChanged, this, &MainWindow::syncDataSourceMenu);
+    syncDataSourceMenu(m_market->dataSource());
+
     auto* helpMenu = menuBar()->addMenu("&Help");
     helpMenu->setObjectName("helpMenu");
 
@@ -212,6 +250,12 @@ void MainWindow::syncThemeMenu(Theme::Preference pref)
     m_lightAct->setChecked(pref == Theme::Preference::Light);
     m_darkAct->setChecked(pref == Theme::Preference::Dark);
     m_autoAct->setChecked(pref == Theme::Preference::Automatic);
+}
+
+void MainWindow::syncDataSourceMenu(MarketSimulator::DataSource src)
+{
+    m_liveAct->setChecked(src == MarketSimulator::DataSource::LiveDse);
+    m_simAct->setChecked(src == MarketSimulator::DataSource::Simulated);
 }
 
 void MainWindow::showLanding()
