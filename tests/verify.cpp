@@ -13,18 +13,23 @@
 
 #include <QAction>
 #include <QApplication>
+#include <QChart>
+#include <QChartView>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QLabel>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPieSeries>
+#include <QPieSlice>
 #include <QPixmap>
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QTemporaryDir>
 #include <atomic>
+#include <cmath>
 #include <iostream>
 #include <thread>
 #include <vector>
@@ -370,8 +375,61 @@ void testMarketAndGuiWalk()
         chart.setSeries("WALTON", sim->series(1));
     }
     PortfolioChartWidget portChart;
-    portChart.resize(240, 180);
-    portChart.setHoldings({{"WALTON", 5000.0}, {"GP", 2500.0}});
+    portChart.resize(235, 255);
+    portChart.setHoldings({});
+    QApplication::processEvents();
+    auto* emptyLbl = portChart.findChild<QLabel*>("allocationLegendEmpty");
+    CHECK(emptyLbl != nullptr && emptyLbl->text() == "No holdings yet");
+
+    portChart.setHoldings({
+        {"WALTON", 7997.50},
+        {"GP", 9284.00},
+        {"SQURPHARMA", 6399.00},
+        {"BRACBANK", 3370.00}
+    });
+    QApplication::processEvents();
+    CHECK(portChart.styleSheet().isEmpty());
+    for (const QWidget* child : portChart.findChildren<QWidget*>()) {
+        CHECK(child->styleSheet().isEmpty());
+    }
+
+    auto* pieView = portChart.findChild<QChartView*>();
+    CHECK(pieView != nullptr && pieView->chart() != nullptr);
+    QPieSeries* pieSeries = nullptr;
+    if (pieView && pieView->chart() && !pieView->chart()->series().isEmpty()) {
+        pieSeries = qobject_cast<QPieSeries*>(pieView->chart()->series().first());
+    }
+    CHECK(pieSeries != nullptr);
+    if (pieSeries) {
+        const auto slices = pieSeries->slices();
+        CHECK(slices.size() == 4);
+        for (const QPieSlice* sl : slices) {
+            CHECK(!sl->isLabelVisible());
+        }
+    }
+
+    const auto nameLabels = portChart.findChildren<QLabel*>("allocationLegendName");
+    const auto pctLabels  = portChart.findChildren<QLabel*>("allocationLegendPct");
+    CHECK(nameLabels.size() == 4);
+    CHECK(pctLabels.size() == 4);
+    if (nameLabels.size() == 4) {
+        CHECK(nameLabels[0]->text() == "GP");
+        CHECK(nameLabels[1]->text() == "WALTON");
+        CHECK(nameLabels[2]->text() == "SQURPHARMA");
+        CHECK(nameLabels[3]->text() == "BRACBANK");
+    }
+    if (pctLabels.size() == 4) {
+        double pctSum = 0.0;
+        for (const QLabel* pl : pctLabels) {
+            CHECK(pl->text().endsWith('%'));
+            bool ok = false;
+            const double val = pl->text().left(pl->text().size() - 1).toDouble(&ok);
+            CHECK(ok && val > 0.0);
+            pctSum += val;
+        }
+        CHECK(std::abs(pctSum - 100.0) <= 0.5);
+    }
+
     MarketBarChartWidget barChart;
     barChart.resize(480, 200);
     barChart.setVolumes({"WALTON", "GP"}, {45.2, 31.8});
@@ -380,6 +438,18 @@ void testMarketAndGuiWalk()
     CHECK(!portChart.grab().isNull());
     CHECK(!barChart.grab().isNull());
 
+    auto captureSliceColors = [&]() {
+        QList<QColor> colors;
+        if (pieSeries) {
+            for (QPieSlice* sl : pieSeries->slices()) {
+                colors.push_back(sl->color());
+            }
+        }
+        return colors;
+    };
+    const QList<QColor> initialSliceColors = captureSliceColors();
+    CHECK(initialSliceColors.size() == 4);
+
     if (lightAct && darkAct && autoAct) {
         lightAct->trigger();
         QApplication::processEvents();
@@ -387,6 +457,7 @@ void testMarketAndGuiWalk()
         CHECK(Theme::instance().mode() == Theme::Mode::Light);
         CHECK(qApp->styleSheet().isEmpty());
         CHECK(lightAct->isChecked() && !darkAct->isChecked() && !autoAct->isChecked());
+        CHECK(captureSliceColors() == initialSliceColors);
 
         CHECK(!chart.grab().isNull());
         CHECK(!portChart.grab().isNull());
@@ -398,6 +469,7 @@ void testMarketAndGuiWalk()
         CHECK(Theme::instance().mode() == Theme::Mode::Dark);
         CHECK(qApp->styleSheet().isEmpty());
         CHECK(!lightAct->isChecked() && darkAct->isChecked() && !autoAct->isChecked());
+        CHECK(captureSliceColors() == initialSliceColors);
 
         autoAct->trigger();
         QApplication::processEvents();
@@ -405,6 +477,7 @@ void testMarketAndGuiWalk()
         CHECK(Theme::instance().mode() == Theme::systemMode());
         CHECK(qApp->styleSheet().isEmpty());
         CHECK(!lightAct->isChecked() && !darkAct->isChecked() && autoAct->isChecked());
+        CHECK(captureSliceColors() == initialSliceColors);
     }
 
     AddFundsDialog afDlg(&w);

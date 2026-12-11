@@ -1,5 +1,6 @@
 #pragma once
 #include "Theme.h"
+#include <QColor>
 #include <QPair>
 #include <QString>
 #include <QVector>
@@ -8,6 +9,8 @@
 class QChart;
 class QChartView;
 class QPieSeries;
+class QScrollArea;
+class QVBoxLayout;
 
 class PortfolioChartWidget : public QWidget {
     Q_OBJECT
@@ -20,9 +23,21 @@ public:
     QSize minimumSizeHint() const override;
 
 private:
-    void applyTheme(Theme::Mode mode);
+    struct Entry {
+        QString ticker;
+        double  value = 0.0;
+        double  pct   = 0.0;
+        QColor  color;
+    };
 
-    QChart*     m_chart;
-    QChartView* m_view;
-    QPieSeries* m_pie;
+    void applyTheme(Theme::Mode mode);
+    void applySliceColors();
+    void rebuildLegend();
+
+    QChart*        m_chart;
+    QChartView*    m_view;
+    QPieSeries*    m_pie;
+    QScrollArea*   m_legendScroll = nullptr;
+    QVBoxLayout*   m_legendLay    = nullptr;
+    QVector<Entry> m_entries;
 };
