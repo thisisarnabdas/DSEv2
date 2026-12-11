@@ -1,7 +1,6 @@
 #include "PortfolioChartWidget.h"
 #include <QChart>
 #include <QChartView>
-#include <QCursor>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -12,7 +11,6 @@
 #include <QPixmap>
 #include <QScrollArea>
 #include <QScrollBar>
-#include <QToolTip>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <array>
@@ -193,6 +191,7 @@ void PortfolioChartWidget::setHoldings(const QVector<QPair<QString, double>>& sl
     m_pie->clear();
     m_entries.clear();
     m_chart->setTitle("Allocation");
+    m_view->setToolTip(QString());
 
     QVector<QPair<QString, double>> positive;
     double total = 0.0;
@@ -232,12 +231,11 @@ void PortfolioChartWidget::setHoldings(const QVector<QPair<QString, double>>& sl
             sl->setExplodeDistanceFactor(0.07);
             if (state) {
                 m_chart->setTitle(QString("%1 — %2%").arg(ticker).arg(pct, 0, 'f', 1));
-                QToolTip::showText(
-                    QCursor::pos(),
-                    QString("%1: %2% (৳ %3)").arg(ticker).arg(pct, 0, 'f', 1).arg(value, 0, 'f', 2),
-                    m_view);
+                m_view->setToolTip(
+                    QString("%1: %2% (৳ %3)").arg(ticker).arg(pct, 0, 'f', 1).arg(value, 0, 'f', 2));
             } else {
                 m_chart->setTitle("Allocation");
+                m_view->setToolTip(QString());
             }
         });
     }

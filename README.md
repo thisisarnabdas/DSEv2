@@ -127,7 +127,7 @@ cd DSEv2
 
 ```bash
 sudo apt update
-sudo apt install -y build-essential cmake ninja-build qt6-base-dev qt6-charts-dev libsqlite3-dev libgsl-dev
+sudo apt install -y build-essential cmake ninja-build qt6-base-dev qt6-charts-dev qt6-wayland libsqlite3-dev libgsl-dev
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
@@ -137,7 +137,7 @@ ctest --test-dir build --output-on-failure
 ### Linux (Arch Linux)
 
 ```bash
-sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-charts sqlite gsl
+sudo pacman -S --needed base-devel cmake ninja qt6-base qt6-charts qt6-wayland sqlite gsl
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
